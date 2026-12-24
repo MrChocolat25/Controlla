@@ -6,7 +6,7 @@ import useFocusTrap from '../../lib/useFocusTrap.js'
  * GlassSheet — Bottom Sheet Liquid Glass (poignée, glisser pour fermer, ressort).
  * Rendu en position absolute dans l'écran (le cadre iPhone le contient).
  */
-export default function GlassSheet({ open, onClose, title, subtitle, children, footer }) {
+export default function GlassSheet({ open, onClose, title, subtitle, headerContent, children, footer }) {
   const [mounted, setMounted] = useState(open)
   const [shown, setShown] = useState(false)
   const [drag, setDrag] = useState(0)
@@ -58,11 +58,11 @@ export default function GlassSheet({ open, onClose, title, subtitle, children, f
         <div className="touch-none px-5 pb-1 pt-2" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
           <div className="mx-auto h-[5px] w-10 rounded-full" style={{ background: 'rgb(var(--ink) / 0.28)' }} aria-hidden />
           <div className="flex items-center justify-between gap-3 pb-2 pt-3">
-            <div className="min-w-0">
+            {headerContent || <div className="min-w-0">
               <h2 className="truncate text-[21px] font-bold tracking-tight t1">{title}</h2>
               {subtitle && <p className="text-[13px] t3">{subtitle}</p>}
-            </div>
-            <button type="button" aria-label="Fermer" className="icon-btn icon-btn-sm" onClick={onClose} onPointerDown={(e) => e.stopPropagation()}>
+            </div>}
+            <button type="button" aria-label="Fermer" className="icon-btn !h-11 !w-11 flex-none" onClick={onClose} onPointerDown={(e) => e.stopPropagation()}>
               <X size={18} />
             </button>
           </div>

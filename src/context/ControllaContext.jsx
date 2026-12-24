@@ -14,6 +14,8 @@ import { migrateState } from '../lib/migrate.js'
 import { rolloverState, simulateNextDay } from '../lib/rollover.js'
 import { activeFromProgram, programFromSession, sessionKcal, setStats, templateFromActive } from '../lib/sport.js'
 import { monthKey } from '../lib/finance.js'
+import { foodKey, recordUsage } from '../lib/foodUsage.js'
+import { normalizeFoodPrep, withPrep } from '../lib/foodPrep.js'
 
 export const STORAGE_KEY = 'controlla_sandbox_v4'
 const LEGACY_KEYS = ['controlla_sandbox_v3', 'controlla_sandbox_v2', 'controlla_sandbox_v1'] // lus une seule fois pour migrer en douceur
@@ -86,7 +88,27 @@ export function ControllaProvider({ children }) {
         }),
 
       /* ---------- Journal alimentaire ---------- */
-      addFoods: (items, meal) => up((s) => ({ ...s, meals: [...s.meals, ...items.map((i) => ({ ...i, id: uid(), meal }))] })),
+      addFoods: (items, meal) => {
+        const entries = items.map((i) => ({ ...normalizeFoodPrep(i), id: uid(), meal }))
+        up((s) => ({ ...s, meals: [...s.meals, ...entries], foodUsage: recordUsage(s.foodUsage, entries) }))
+        return entries.map((f) => f.id)
+      },
+      setFoodPrep: (id, prep) => up((s) => ({ ...s, meals: s.meals.map((f) => f.id === id ? withPrep(f, prep) : f) })),
+      undoAddedFoods: (ids) => up((s) => {
+        const removed = s.meals.filter((f) => ids.includes(f.id))
+        const counts = new Map()
+        removed.forEach((f) => counts.set(foodKey(f), (counts.get(foodKey(f)) || 0) + 1))
+        return { ...s, meals: s.meals.filter((f) => !ids.includes(f.id)), foodUsage: s.foodUsage
+          .map((u) => ({ ...u, count: u.count - (counts.get(u.key) || 0) })).filter((u) => u.count > 0) }
+      }),
+      toggleFavoriteFood: (key, food) => up((s) => {
+        const exists = s.favoriteFoods.includes(key)
+        return { ...s,
+          favoriteFoods: exists ? s.favoriteFoods.filter((k) => k !== key) : [key, ...s.favoriteFoods].slice(0, 200),
+          favoriteFoodItems: exists ? s.favoriteFoodItems.filter((f) => foodKey(f) !== key)
+            : food ? [normalizeFoodPrep(food), ...s.favoriteFoodItems].slice(0, 200) : s.favoriteFoodItems,
+        }
+      }),
       adjustFood: (id, dir) =>
         up((s) => ({
           ...s,

@@ -7,6 +7,8 @@
  */
 import { addDays, todayISO, uid } from '../lib/format.js'
 import { buildHistory, dayBalance, todayBundle } from '../lib/healthSeed.js'
+import { detectPrepState, normalizeFoodPrep } from '../lib/foodPrep.js'
+import { recordUsage } from '../lib/foodUsage.js'
 
 // PRNG déterministe pour des séries réalistes mais stables
 function rng(seed) {
@@ -38,6 +40,12 @@ export const OFF_PRODUCTS = [
 export const FOOD_KEYWORDS = [
   { keys: ['riz'], name: 'Riz cuit', kcal: 130, protein: 2.7, carbs: 28, fat: 0.3, def: 180 },
   { keys: ['pates', 'spaghetti', 'penne'], name: 'Pâtes cuites', kcal: 158, protein: 5.8, carbs: 31, fat: 0.9, def: 200 },
+  { keys: ['lentille'], name: 'Lentilles cuites', kcal: 116, protein: 9, carbs: 20, fat: 0.4, def: 180 },
+  { keys: ['pois chiche'], name: 'Pois chiches cuits', kcal: 164, protein: 8.9, carbs: 27.4, fat: 2.6, def: 150 },
+  { keys: ['haricots blancs', 'haricot blanc'], name: 'Haricots blancs cuits', kcal: 127, protein: 8.7, carbs: 22.8, fat: 0.5, def: 150 },
+  { keys: ['quinoa'], name: 'Quinoa cuit', kcal: 120, protein: 4.4, carbs: 21.3, fat: 1.9, def: 180 },
+  { keys: ['semoule', 'couscous'], name: 'Semoule cuite', kcal: 112, protein: 3.8, carbs: 23.2, fat: 0.2, def: 180 },
+  { keys: ['boulgour'], name: 'Boulgour cuit', kcal: 83, protein: 3.1, carbs: 18.6, fat: 0.2, def: 180 },
   { keys: ['poulet', 'escalope'], name: 'Poulet cuit', kcal: 165, protein: 31, carbs: 0, fat: 3.6, def: 150 },
   { keys: ['oeuf', 'oeufs'], name: 'Œuf', label: 'œuf', kcal: 143, protein: 12.6, carbs: 0.7, fat: 9.5, def: 55, piece: 55 },
   { keys: ['tartine'], name: 'Tartine de pain', label: 'tartine', kcal: 265, protein: 9, carbs: 49, fat: 3.2, def: 40, piece: 40 },
@@ -48,9 +56,9 @@ export const FOOD_KEYWORDS = [
   { keys: ['yaourt'], name: 'Yaourt nature', label: 'yaourt', kcal: 59, protein: 3.8, carbs: 4.7, fat: 3.2, def: 125, piece: 125 },
   { keys: ['amande'], name: 'Amandes', kcal: 579, protein: 21.2, carbs: 21.6, fat: 49.9, def: 30 },
   { keys: ['avoine', 'flocons', 'porridge'], name: "Flocons d'avoine", kcal: 372, protein: 13.5, carbs: 58.7, fat: 7, def: 50 },
-  { keys: ['saumon'], name: 'Saumon', kcal: 208, protein: 20, carbs: 0, fat: 13, def: 130 },
-  { keys: ['thon'], name: 'Thon', kcal: 116, protein: 26, carbs: 0, fat: 1, def: 100 },
-  { keys: ['steak', 'boeuf'], name: 'Steak de bœuf', kcal: 250, protein: 26, carbs: 0, fat: 15, def: 125 },
+  { keys: ['saumon'], name: 'Saumon cru', kcal: 208, protein: 20, carbs: 0, fat: 13, def: 130 },
+  { keys: ['thon'], name: 'Thon égoutté', kcal: 116, protein: 26, carbs: 0, fat: 1, def: 100 },
+  { keys: ['steak', 'boeuf'], name: 'Steak de bœuf cuit', kcal: 250, protein: 26, carbs: 0, fat: 15, def: 125 },
   { keys: ['fromage', 'comte', 'emmental'], name: 'Fromage', kcal: 350, protein: 25, carbs: 1, fat: 28, def: 30 },
   { keys: ['lait'], name: 'Lait demi-écrémé', kcal: 46, protein: 3.4, carbs: 4.8, fat: 1.5, def: 200 },
   { keys: ['beurre'], name: 'Beurre', kcal: 717, protein: 0.9, carbs: 0.1, fat: 81, def: 10 },
@@ -58,7 +66,7 @@ export const FOOD_KEYWORDS = [
   { keys: ['pizza'], name: 'Pizza', kcal: 266, protein: 11, carbs: 33, fat: 10, def: 300 },
   { keys: ['salade'], name: 'Salade verte', kcal: 20, protein: 1.5, carbs: 3, fat: 0.2, def: 100 },
   { keys: ['brocoli', 'legume', 'haricot'], name: 'Légumes cuits', kcal: 35, protein: 2.8, carbs: 7, fat: 0.4, def: 150 },
-  { keys: ['pomme de terre', 'patate'], name: 'Pommes de terre', kcal: 77, protein: 2, carbs: 17, fat: 0.1, def: 200 },
+  { keys: ['pomme de terre', 'pommes de terre', 'patate'], name: 'Pommes de terre crues', kcal: 77, protein: 2, carbs: 17, fat: 0.1, def: 200 },
   { keys: ['avocat'], name: 'Avocat', label: 'avocat', kcal: 160, protein: 2, carbs: 9, fat: 15, def: 150, piece: 150 },
   { keys: ['cafe'], name: 'Café', label: 'tasse', kcal: 2, protein: 0.1, carbs: 0, fat: 0, def: 200, piece: 200 },
   { keys: ['chocolat'], name: 'Chocolat noir', kcal: 546, protein: 5, carbs: 61, fat: 31, def: 20 },
@@ -102,6 +110,7 @@ function buildBalance() {
 function foodFromOff(p, grams, meal) {
   return {
     id: uid(), meal, name: p.product_name, brand: p.brands, code: p.code, qty: grams, unit: 'g', step: 10,
+    prepState: detectPrepState(p.product_name, { source: 'off' }),
     per: { kcal: p.nutriments['energy-kcal_100g'], protein: p.nutriments.proteins_100g, carbs: p.nutriments.carbohydrates_100g, fat: p.nutriments.fat_100g },
     nutriscore: p.nutriscore_grade.toUpperCase(), nova: p.nova_group,
   }
@@ -127,14 +136,21 @@ export function createInitialState() {
     foodHistory: [1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 13, 14, 15, 16].map((n) => addDays(todayISO(), -n)),
     bestFoodStreak: 9,
     savedMeals: buildSavedMeals(),
+    foodUsage: ['Riz cuit', 'Poulet cuit', 'Skyr nature', 'Pâtes cuites', 'Banane'].reduce((usage, name, i) => {
+      const food = buildCatalog().find((f) => f.name === name)
+      const lastUsed = new Date(Date.now() - i * 86400000).toISOString()
+      return food ? recordUsage(usage, Array.from({ length: 5 - i }, () => ({ ...food, qty: name === 'Riz cuit' ? 250 : food.qty })), lastUsed) : usage
+    }, []),
+    favoriteFoods: [],
+    favoriteFoodItems: [],
     sport: buildSport(),
     meals: [
       foodFromOff(byName("Flocons d'avoine"), 60, 'breakfast'),
       foodFromOff(byName('Skyr nature'), 150, 'breakfast'),
       foodFromOff(byName('Banane'), 120, 'breakfast'),
       foodFromOff(byName('Escalope de poulet'), 120, 'lunch'),
-      { id: uid(), meal: 'lunch', name: 'Riz cuit', brand: '', qty: 180, unit: 'g', step: 10, per: { kcal: 130, protein: 2.7, carbs: 28, fat: 0.3 } },
-      { id: uid(), meal: 'lunch', name: "Huile d'olive", brand: '', qty: 10, unit: 'g', step: 5, per: { kcal: 884, protein: 0, carbs: 0, fat: 100 } },
+      { id: uid(), meal: 'lunch', name: 'Riz cuit', prepState: 'cooked', brand: '', qty: 180, unit: 'g', step: 10, per: { kcal: 130, protein: 2.7, carbs: 28, fat: 0.3 } },
+      { id: uid(), meal: 'lunch', name: "Huile d'olive", prepState: 'unspecified', brand: '', qty: 10, unit: 'g', step: 5, per: { kcal: 884, protein: 0, carbs: 0, fat: 100 } },
       foodFromOff(byName('Amandes'), 25, 'snack'),
     ],
     water: 1250, // ml
@@ -283,15 +299,16 @@ export function buildCatalog() {
   const fromKw = FOOD_KEYWORDS.map((k) => (k.piece
     ? { name: k.name, unit: 'portion', portionLabel: k.label, qty: 1, step: 1, per: perPiece(k, k.piece) }
     : { name: k.name, unit: 'g', qty: k.def, step: k.def >= 100 ? 10 : 5, per: { kcal: k.kcal, protein: k.protein, carbs: k.carbs, fat: k.fat } }))
-  const fromOff = OFF_PRODUCTS.map((p) => ({ name: p.product_name, unit: 'g', qty: p.serving_quantity, step: 10, per: { kcal: p.nutriments['energy-kcal_100g'], protein: p.nutriments.proteins_100g, carbs: p.nutriments.carbohydrates_100g, fat: p.nutriments.fat_100g } }))
+  const fromOff = OFF_PRODUCTS.map((p) => ({ name: p.product_name, code: p.code, brand: p.brands, nutriscore: p.nutriscore_grade.toUpperCase(), nova: p.nova_group, unit: 'g', qty: p.serving_quantity, step: 10, per: { kcal: p.nutriments['energy-kcal_100g'], protein: p.nutriments.proteins_100g, carbs: p.nutriments.carbohydrates_100g, fat: p.nutriments.fat_100g } }))
   const seen = new Set()
   return [...fromKw, ...fromOff].filter((i) => (seen.has(i.name.toLowerCase()) ? false : seen.add(i.name.toLowerCase())))
+    .map((f) => normalizeFoodPrep(f, 'off'))
 }
 
 /** Repas récurrents : ingrédients (nom, unité g/ml/portion, quantité de base, valeurs /100 g ou /unité). */
 export function buildSavedMeals() {
-  const g = (name, qty, kcal, protein, carbs, fat, step = 10) => ({ id: uid(), name, unit: 'g', qty, step, per: { kcal, protein, carbs, fat } })
-  const u = (name, label, qty, base, gram) => ({ id: uid(), name, unit: 'portion', portionLabel: label, qty, step: 1, per: perPiece(base, gram) })
+  const g = (name, qty, kcal, protein, carbs, fat, step = 10) => normalizeFoodPrep({ id: uid(), name, unit: 'g', qty, step, per: { kcal, protein, carbs, fat } }, 'off')
+  const u = (name, label, qty, base, gram) => normalizeFoodPrep({ id: uid(), name, unit: 'portion', portionLabel: label, qty, step: 1, per: perPiece(base, gram) })
   const kw = (n) => FOOD_KEYWORDS.find((k) => k.name === n)
   return [
     { id: 'sm1', name: 'Bol Skyr & Avoine', category: 'breakfast', ingredients: [

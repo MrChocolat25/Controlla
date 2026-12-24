@@ -4,6 +4,7 @@ import { useUI } from '../../context/UIContext.jsx'
 // Feuilles modales chargées à la demande
 const loaders = {
   addFood: () => import('../modals/AddFoodSheet.jsx'),
+  streak: () => import('../modals/StreakSheet.jsx'),
   profile: () => import('../modals/ProfileSheet.jsx'),
   weight: () => import('../modals/WeightSheet.jsx'),
   export: () => import('../modals/ExportSheet.jsx'),

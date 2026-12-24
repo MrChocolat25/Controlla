@@ -21,15 +21,15 @@ export default function FoodStreakCard() {
       </div>
 
       <ol className="mt-4 grid grid-cols-7 gap-1.5" aria-label="Semaine en cours">
-        {info.week.map((d) => {
+        {info.week.map((d, index) => {
           const done = d.status === 'done', missed = d.status === 'missed', today = d.status === 'today'
           return (
             <li key={d.date} className="flex flex-col items-center gap-1.5">
-              <span className="text-[11.5px] font-bold" style={{ color: d.isToday ? 'var(--accent)' : 'var(--text-3)' }}>{d.label}</span>
+              <span className="text-[11.5px] font-bold" style={{ color: d.isToday ? 'var(--accent)' : 'var(--text-3)' }}>{['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'][index]}</span>
               <span className="flex h-9 w-9 items-center justify-center rounded-full transition-all duration-500" role="img" aria-label={`${d.date} : ${{ done: 'validé', missed: 'manqué', today: "aujourd'hui, en attente", future: 'à venir' }[d.status]}`}
                 style={{
                   background: done ? 'var(--c-good)' : missed ? 'color-mix(in srgb, var(--c-bad) 16%, transparent)' : 'rgb(var(--ink) / 0.06)',
-                  color: done ? '#fff' : 'var(--c-bad)',
+                  color: done ? 'var(--on-solid)' : 'var(--c-bad)',
                   boxShadow: today ? 'inset 0 0 0 2px var(--accent)' : missed ? 'inset 0 0 0 1px color-mix(in srgb, var(--c-bad) 40%, transparent)' : 'none',
                 }}>
                 {done && <Check size={17} strokeWidth={3} aria-hidden />}

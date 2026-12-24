@@ -1,6 +1,7 @@
 // Calculs santé purs (aucun état) : BMR, budget calorique, macros, score de forme, analyse IA.
 import { addDays, clamp, fmt, fmtDuration, todayISO, uid } from './format.js'
 import { sportKcalToday } from './sport.js'
+import { detectPrepState } from './foodPrep.js'
 
 /** 1 kg de variation ≈ 7 700 kcal => 1 100 kcal/jour pour 1 kg/semaine. */
 export const KCAL_PER_KG_WEEK = 1100
@@ -143,6 +144,8 @@ export function foodFromProduct(p, grams, meal) {
   const n = p.nutriments
   return {
     id: uid(), meal, name: p.product_name, brand: p.brands, code: p.code, qty: grams, unit: 'g', step: 10,
+    prepState: detectPrepState(p.product_name, { source: 'off', category: p.categories }),
+    image: p.image_front_small_url, incomplete: p.incomplete, estimated: p.estimated,
     per: { kcal: n['energy-kcal_100g'], protein: n.proteins_100g, carbs: n.carbohydrates_100g, fat: n.fat_100g },
     nutriscore: p.nutriscore_grade.toUpperCase(), nova: p.nova_group,
   }

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AlertTriangle, Droplets, Minus, Plus, RotateCcw, ScanLine, Settings2, Flame } from 'lucide-react'
+import { AlertTriangle, ScanLine, Settings2, Flame } from 'lucide-react'
 import GlassCard from '../../glass/GlassCard.jsx'
 import GlassButton from '../../glass/GlassButton.jsx'
 import GlassSegmentedControl from '../../glass/GlassSegmentedControl.jsx'
@@ -7,26 +7,20 @@ import Ring from '../../charts/Ring.jsx'
 import { Meter, SectionHeader } from '../../ui/bits.jsx'
 import { useControlla } from '../../../context/ControllaContext.jsx'
 import { useUI } from '../../../context/UIContext.jsx'
-import { computeBudget, macroTargets, suggestMeal, sumFoods, waterGoal, GOALS } from '../../../lib/health.js'
+import { computeBudget, macroTargets, suggestMeal, sumFoods, GOALS } from '../../../lib/health.js'
 import { fmt } from '../../../lib/format.js'
 
 const signed = (n) => `${n < 0 ? '−' : n > 0 ? '+' : ''}${fmt(Math.abs(n))}`
 
-/** Calories, macros & hydratation — budget recalculé en direct. */
+/** Calories et macros, budget recalculé en direct. */
 export default function CaloriesSection() {
-  const { state, actions } = useControlla()
-  const { openModal, toast } = useUI()
+  const { state } = useControlla()
+  const { openModal } = useUI()
   const [mode, setMode] = useState('remaining')
   const b = computeBudget(state)
   const m = macroTargets(state.profile)
   const t = sumFoods(state.meals)
   const over = b.remaining < 0
-  const goal = waterGoal(state.profile)
-  const resetWater = () => {
-    const prev = state.water
-    actions.setWater(0)
-    toast('Hydratation du jour réinitialisée', { action: { label: 'Annuler', onClick: () => actions.setWater(prev) }, duration: 5000 })
-  }
 
   const macros = [
     { id: 'protein', label: 'Protéines', color: 'var(--c-protein)', val: t.protein, max: m.protein },
@@ -89,27 +83,6 @@ export default function CaloriesSection() {
             </div>
           )
         })}
-      </div>
-
-      {/* Hydratation : -/+ 250 ml, raccourcis, plancher à 0, réinitialisation avec annulation */}
-      <div className="inset mt-5 p-3.5">
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 flex-none items-center justify-center rounded-xl" style={{ background: 'color-mix(in srgb, var(--c-protein) 18%, transparent)', color: 'var(--c-protein)' }}><Droplets size={19} aria-hidden /></span>
-          <div className="min-w-0 flex-1"><p className="text-[15px] font-bold t1">Hydratation</p><p className="text-[12.5px] t3">{Math.round(state.water / 250)} verre{state.water >= 500 ? 's' : ''} · 1 verre = 250 ml</p></div>
-          <button type="button" className="relative flex min-h-[36px] items-center gap-1 rounded-full px-2.5 text-[12.5px] font-bold after:absolute after:-inset-1 after:content-[''] disabled:opacity-40" style={{ color: 'var(--c-bad)' }} disabled={state.water <= 0} onClick={resetWater}><RotateCcw size={13} aria-hidden />Réinitialiser</button>
-        </div>
-        <div className="mt-3 flex items-center justify-between gap-3">
-          <button type="button" className="icon-btn !h-[52px] !w-[52px] disabled:opacity-40" aria-label="Retirer un verre (250 ml)" disabled={state.water <= 0} onClick={() => actions.addWater(-250)}><Minus size={22} /></button>
-          <div className="min-w-0 flex-1 text-center" aria-live="polite">
-            <p className="big-num text-[30px] t1">{fmt(state.water / 1000, 2)}<span className="text-[15px] font-semibold t3"> L</span> <span className="text-[16px] font-semibold tracking-normal t3">/ {fmt(goal / 1000, 2)} L</span></p>
-            <p className="mt-1 text-[12.5px] font-semibold t2">{Math.round((state.water / goal) * 100)} % de l'objectif</p>
-          </div>
-          <button type="button" className="icon-btn !h-[52px] !w-[52px]" aria-label="Ajouter un verre (250 ml)" onClick={() => actions.addWater(250)} style={{ background: 'var(--c-protein)', color: 'var(--on-solid)' }}><Plus size={22} /></button>
-        </div>
-        <div className="mt-3"><Meter value={state.water} max={goal} color="var(--c-protein)" /></div>
-        <div className="mt-3 flex justify-center gap-2">
-          {[-250, 250, 500].map((d) => <button key={d} type="button" className="chip disabled:opacity-40" disabled={d < 0 && state.water <= 0} onClick={() => actions.addWater(d)}>{d > 0 ? '+' : '−'}{Math.abs(d)} ml</button>)}
-        </div>
       </div>
 
       <GlassButton variant="primary" icon={ScanLine} className="mt-5 w-full" onClick={() => openModal('addFood', { meal: suggestMeal() })}>Scanner / Ajouter</GlassButton>

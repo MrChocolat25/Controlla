@@ -1,5 +1,26 @@
 @import 'tailwindcss';
 
+.streak-badge {
+  border: 1px solid var(--sep);
+  border-radius: 999px;
+  background: var(--inset);
+  color: var(--text-2);
+}
+.streak-badge[data-done='true'] {
+  color: var(--c-warn);
+  background: color-mix(in srgb, var(--c-warm) 16%, transparent);
+  border-color: color-mix(in srgb, var(--c-warm) 40%, transparent);
+}
+@keyframes food-count-pop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.16); }
+  100% { transform: scale(1); }
+}
+.food-count-pop { animation: food-count-pop 280ms ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .food-count-pop { animation: none; }
+}
+
 /* ==========================================================================
    CONTROLLA — Liquid Glass design tokens
    Thème clair "Porcelain Glass" (défaut) / sombre "Obsidian Glass".
@@ -37,20 +58,20 @@
   --orb-3: rgba(186, 164, 255, 0.46);
 
   /* Sémantique (contraste vérifié sur surfaces claires) */
-  --c-good: #037a53;
-  --c-bad: #c43727;
-  --c-warn: #965000;
+  --c-good: #006b49;
+  --c-bad: #ac3023;
+  --c-warn: #874600;
   --c-protein: #1b52c0;
-  --c-carb: #9c5900;
+  --c-carb: #874600;
   --c-fat: #b8255a;
   --c-sleep: #5f4ed0;
-  --c-ev: #077a72;
+  --c-ev: #00685f;
   --c-warm: #e69a1c;
   --s-deep: #4b3fc4;
   --s-light: #8f84ee;
   --s-rem: #c07be8;
   --s-awake: #eaa24a;
-  --accent: #0a5fe0;
+  --accent: #0054c5;
   --on-accent: #ffffff;
   --on-solid: #ffffff; /* texte sur fond plein sémantique (vert / corail) */
 }
@@ -104,9 +125,9 @@
 }
 
 /* Accents (par thème pour garder le contraste du texte posé dessus) */
-[data-theme='light'][data-accent='emerald'] { --accent: #047857; }
+[data-theme='light'][data-accent='emerald'] { --accent: #006b4d; }
 [data-theme='light'][data-accent='indigo'] { --accent: #4b47d6; }
-[data-theme='light'][data-accent='coral'] { --accent: #c8372a; }
+[data-theme='light'][data-accent='coral'] { --accent: #b52e23; }
 [data-theme='dark'][data-accent='emerald'] { --accent: #34d399; }
 [data-theme='dark'][data-accent='indigo'] { --accent: #b3b1ff; }
 [data-theme='dark'][data-accent='coral'] { --accent: #ffa595; }

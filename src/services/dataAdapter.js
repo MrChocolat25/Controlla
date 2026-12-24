@@ -12,6 +12,7 @@
 import { FOOD_KEYWORDS, OFF_PRODUCTS, ROOLE_TEST_TRIPS, buildCatalog, buildFinance, buildRoole, buildSavedMeals, buildSport, buildStations } from '../data/mockData.js'
 import { uid } from '../lib/format.js'
 import { normalizeBarcode, normalizeProduct } from '../lib/openFoodFacts.js'
+import { detectPrepState, foldFood, withPrep } from '../lib/foodPrep.js'
 
 const delay = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -22,7 +23,7 @@ export const listScannableProducts = () => OFF_PRODUCTS
 
 const OFF_CACHE = 'controlla_off_cache_v1'
 const TTL = 30 * 24 * 60 * 60 * 1000
-const FIELDS = 'code,product_name,product_name_fr,brands,quantity,serving_size,serving_quantity,image_front_small_url,nutriments,nutriscore_grade,nova_group'
+const FIELDS = 'code,product_name,product_name_fr,brands,quantity,serving_size,serving_quantity,image_front_small_url,nutriments,nutriscore_grade,nova_group,categories'
 const emptyCache = () => ({ products: [], lastSuccess: null, error: null })
 function readCache() {
   try {
@@ -118,7 +119,7 @@ export async function searchProductsByText(value, { signal, pageSize = 12, offli
 }
 const fold = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 
-const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+const norm = foldFood
 const WORD_NUM = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, demi: 0.5 }
 
 /**
@@ -131,7 +132,8 @@ export async function estimateMealFromText(text) {
   const segments = norm(text).split(/\s*(?:,|\+|;|\bet\b|\bavec\b)\s*/).filter(Boolean)
   const items = []
   for (const seg of segments) {
-    const kw = FOOD_KEYWORDS.find((k) => k.keys.some((key) => new RegExp(`\\b${key}s?\\b`).test(seg)))
+    const kw = FOOD_KEYWORDS.flatMap((k) => k.keys.filter((key) => new RegExp(`\\b${key}s?\\b`).test(seg)).map((key) => ({ food: k, length: key.length })))
+      .sort((a, b) => b.length - a.length)[0]?.food
     if (!kw) continue
     const per = { kcal: kw.kcal, protein: kw.protein, carbs: kw.carbs, fat: kw.fat }
     const g = seg.match(/(\d+(?:[.,]\d+)?)\s*(kg|g|gr|ml|cl)\b/)
@@ -147,6 +149,12 @@ export async function estimateMealFromText(text) {
     } else {
       items.push({ id: uid(), name: kw.name, qty: Math.round(kw.def * (count ?? 1)), unit: 'g', step: 10, per })
     }
+    const item = items[items.length - 1]
+    const original = detectPrepState(kw.name)
+    const requested = detectPrepState(seg)
+    items[items.length - 1] = requested === 'unspecified' || original === 'unspecified'
+      ? { ...item, prepState: requested === 'unspecified' ? original : requested }
+      : withPrep({ ...item, prepState: original }, requested)
   }
   return items
 }

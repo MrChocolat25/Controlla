@@ -7,6 +7,9 @@ import NutriScore from '../ui/NutriScore.jsx'
 import { OFF_PRODUCTS } from '../../data/mockData.js'
 import { getProductByBarcode, searchProductsByText } from '../../services/dataAdapter.js'
 import { fmt } from '../../lib/format.js'
+import PrepControl from '../health/PrepControl.jsx'
+import { foodFromProduct } from '../../lib/health.js'
+import { withPrep } from '../../lib/foodPrep.js'
 
 function ProductImage({ product, offline }) {
   const [failed, setFailed] = useState(false)
@@ -59,13 +62,14 @@ function CameraReader({ onCode, onStop }) {
   </div>
 }
 
-export default function OffPicker({ offline, open = true, onAdd, onManual, children, addLabel = 'Ajouter au journal' }) {
+export default function OffPicker({ offline, open = true, onAdd, onAddFood, onManual, scanOnly = false, children, addLabel = 'Ajouter au journal' }) {
   const [mode, setMode] = useState('scan')
   const [camera, setCamera] = useState(false)
   const [code, setCode] = useState('')
   const [query, setQuery] = useState('')
   const [product, setProduct] = useState(null)
   const [grams, setGrams] = useState(100)
+  const [prepared, setPrepared] = useState(null)
   const [results, setResults] = useState(null)
   const [message, setMessage] = useState('')
   const [source, setSource] = useState('')
@@ -102,10 +106,11 @@ export default function OffPicker({ offline, open = true, onAdd, onManual, child
       } finally { if (!ctrl.signal.aborted) setBusy(false) }
     }, kind === 'text' ? 450 : 0)
   }
+  useEffect(() => { setPrepared(product ? foodFromProduct(product, 100, '') : null) }, [product])
   const select = (p) => { setProduct(p); setGrams(p.serving_quantity); setMessage('') }
   const n = product?.nutriments
   return <div className="flex min-w-0 flex-col gap-3">
-    <GlassSegmentedControl ariaLabel="Recherche Open Food Facts" value={mode} onChange={changeMode} options={[{ value: 'scan', label: 'Scanner' }, { value: 'text', label: 'Recherche' }]} />
+    {!scanOnly && <GlassSegmentedControl ariaLabel="Recherche Open Food Facts" value={mode} onChange={changeMode} options={[{ value: 'scan', label: 'Scanner' }, { value: 'text', label: 'Recherche' }]} />}
     {mode === 'scan' ? <>
       {camera && open ? <CameraReader onCode={(v) => { setCode(v); run('scan', v) }} onStop={stopCamera} /> :
         <>
@@ -154,10 +159,11 @@ export default function OffPicker({ offline, open = true, onAdd, onManual, child
         <p className="cap">Portion · {grams} g</p>
         <GlassSlider label="Portion en grammes" min={10} max={Math.max(500, grams)} step={1} value={grams} onChange={setGrams} />
         {product.has_serving && <button type="button" className="chip self-start" onClick={() => setGrams(product.serving_quantity)}>1 portion · {product.serving_quantity} g</button>}
-        <div className="grid grid-cols-4 gap-1 text-center">{[['kcal', n['energy-kcal_100g']], ['Prot.', n.proteins_100g], ['Gluc.', n.carbohydrates_100g], ['Lip.', n.fat_100g]].map(([label, v]) => <div key={label} className="rounded-xl p-1" style={{ background: 'var(--card)' }}><b className="block t1">{fmt(v * grams / 100, 1)}</b><span className="text-xs t2">{label}</span></div>)}</div>
+        {prepared && <PrepControl food={prepared} onChange={(v) => setPrepared((f) => withPrep(f, v))} />}
+        <div className="grid grid-cols-4 gap-1 text-center">{[['kcal', prepared?.per.kcal ?? n['energy-kcal_100g']], ['Prot.', prepared?.per.protein ?? n.proteins_100g], ['Gluc.', prepared?.per.carbs ?? n.carbohydrates_100g], ['Lip.', prepared?.per.fat ?? n.fat_100g]].map(([label, v]) => <div key={label} className="rounded-xl p-1" style={{ background: 'var(--card)' }}><b className="block t1">{fmt(v * grams / 100, 1)}</b><span className="text-xs t2">{label}</span></div>)}</div>
         {children}
-        <GlassButton variant="primary" onClick={() => { onAdd(product, grams); setProduct(null); setResults(null) }}>{addLabel}</GlassButton>
-        {onManual && <GlassButton onClick={() => onManual(product, grams)}>Pré-remplir en manuel</GlassButton>}
+        <GlassButton variant="primary" onClick={() => { if (onAddFood && prepared) onAddFood({ ...prepared, qty: grams }); else onAdd(product, grams); setProduct(null); setResults(null) }}>{addLabel}</GlassButton>
+        {onManual && <GlassButton onClick={() => onManual(product, grams, prepared)}>Pré-remplir en manuel</GlassButton>}
       </div>}
     </div>
     <p className="text-xs t3">Données : Open Food Facts (ODbL)</p>

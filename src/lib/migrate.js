@@ -1,6 +1,8 @@
 // Migration et fusion défensive de l'état sauvegardé (v1 à v4 -> v4). Fonctions pures, testables sans navigateur.
 import { addDays, uid } from './format.js'
 import { GOALS, kcalToWeekly } from './health.js'
+import { normalizeFoodPrep } from './foodPrep.js'
+import { migrateUsage, recordUsage } from './foodUsage.js'
 
 export const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 
@@ -51,6 +53,13 @@ export function migrateState(saved, fresh, today) {
   const merged = mergeDefensive(fresh, saved)
   merged.lastActiveDate = lastActive
   merged._version = 4
+  merged.meals = merged.meals.filter(isObj).map((f) => normalizeFoodPrep(f, f.code ? 'off' : undefined))
+  merged.savedMeals = merged.savedMeals.filter(isObj).map((m) => ({ ...m, ingredients: (Array.isArray(m.ingredients) ? m.ingredients : []).filter(isObj).map((f) => normalizeFoodPrep(f, f.code ? 'off' : undefined)) }))
+  merged.foodUsage = Array.isArray(saved.foodUsage) ? migrateUsage(saved.foodUsage)
+    : recordUsage([], merged.meals.filter((f) => typeof f.name === 'string' && f.per && Number.isFinite(f.qty)), lastActive + 'T12:00:00.000Z')
+  merged.favoriteFoods = merged.favoriteFoods.filter((k) => typeof k === 'string').slice(0, 200)
+  merged.favoriteFoodItems = merged.favoriteFoodItems.filter((f) => isObj(f) && typeof f.name === 'string' && isObj(f.per) && Number.isFinite(f.qty))
+    .map((f) => normalizeFoodPrep(f)).slice(0, 200)
   for (const k of ['sessions', 'records', 'programs']) if (!Array.isArray(merged.sport?.[k])) merged.sport[k] = fresh.sport[k]
   // Minuteur / séance en cours : on écarte tout état incohérent plutôt que de planter
   const r = merged.sport.rest

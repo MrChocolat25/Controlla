@@ -32,6 +32,7 @@ export function normalizeProduct(raw) {
     code: cleanText(raw.code),
     product_name: cleanText(raw.product_name_fr) || cleanText(raw.product_name) || 'Produit sans nom',
     brands: cleanText(raw.brands), quantity: cleanText(raw.quantity),
+    categories: cleanText(raw.categories),
     image_front_small_url: /^https:\/\//i.test(image) ? image : '',
     serving_quantity: serving !== null && serving >= 1 && serving <= 1000 ? Math.round(serving) : 100,
     has_serving: serving !== null && serving >= 1 && serving <= 1000,

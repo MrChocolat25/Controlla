@@ -1,23 +1,24 @@
-import { useMemo, useState } from 'react'
-import { ArrowLeft, Copy, Minus, Pencil, Plus, Search, Trash2, X } from 'lucide-react'
+import { useState } from 'react'
+import { ArrowLeft, Copy, Minus, Pencil, Plus, Star, Trash2, X } from 'lucide-react'
 import GlassButton from '../glass/GlassButton.jsx'
 import { Field } from '../ui/bits.jsx'
 import { useControlla } from '../../context/ControllaContext.jsx'
 import { useUI } from '../../context/UIContext.jsx'
 import { MEALS } from '../../data/mockData.js'
-import { getFoodCatalog } from '../../services/dataAdapter.js'
-import { foodFromProduct, foodTotals, sumFoods } from '../../lib/health.js'
-import OffPicker from './OffPicker.jsx'
+import { foodTotals, sumFoods } from '../../lib/health.js'
+import FoodSearch from '../health/FoodSearch.jsx'
+import PrepControl from '../health/PrepControl.jsx'
+import { withPrep, normalizeFoodPrep } from '../../lib/foodPrep.js'
 import { fmt, uid } from '../../lib/format.js'
 
 const MEAL_LABEL = Object.fromEntries(MEALS.map((m) => [m.id, m.label]))
 const unitLabel = (i) => (i.unit === 'portion' ? `${i.portionLabel || 'unité'}${i.qty > 1 ? 's' : ''}` : i.unit)
 const parse = (v) => Math.max(0, parseFloat(String(v).replace(',', '.')) || 0)
 const round = (v, unit) => (unit === 'portion' ? Math.round(v * 2) / 2 : Math.round(v))
-const strip = (i) => ({ name: i.name, brand: 'Repas enregistré', qty: i.qty, unit: i.unit, portionLabel: i.portionLabel, step: i.step, per: i.per })
+const strip = (i) => ({ ...i, brand: i.brand || 'Repas enregistré' })
 
 /** Ligne ingrédient : quantité modifiable (−/+ ou saisie), kcal en direct. */
-function QtyRow({ ing, onChange, onRemove }) {
+function QtyRow({ ing, onChange, onRemove, onPrep }) {
   const t = foodTotals(ing)
   return (
     <li className="inset p-3">
@@ -26,6 +27,7 @@ function QtyRow({ ing, onChange, onRemove }) {
         <p className="flex-none text-[14.5px] font-bold t1">{fmt(t.kcal)}<span className="text-[11.5px] font-semibold t3"> kcal</span></p>
         {onRemove && <button type="button" className="icon-btn icon-btn-sm -mr-1 -mt-1 !bg-transparent !shadow-none" aria-label={`Retirer ${ing.name}`} onClick={onRemove}><X size={16} /></button>}
       </div>
+      {onPrep && <PrepControl food={ing} onChange={(v) => onPrep(withPrep(ing, v))} />}
       <div className="mt-1.5 flex items-center justify-between gap-2">
         <div className="flex items-center gap-1">
           <button type="button" className="icon-btn icon-btn-sm" aria-label={`Diminuer ${ing.name}`} onClick={() => onChange(Math.max(0, +(ing.qty - ing.step).toFixed(2)))}><Minus size={16} /></button>
@@ -59,24 +61,21 @@ const MealChips = ({ value, onChange }) => (
 const Back = ({ onClick, label = 'Mes repas' }) => <button type="button" className="mb-3 flex min-h-[44px] items-center gap-1 text-[15px] font-semibold" style={{ color: 'var(--accent)' }} onClick={onClick}><ArrowLeft size={18} aria-hidden />{label}</button>
 
 /* --------------------------- Ajustement des quantités --------------------------- */
-function AdjustView({ saved, meal, done, back }) {
-  const { actions } = useControlla()
-  const { toast } = useUI()
+function AdjustView({ saved, meal, done, back, add: addFoods }) {
   const [list, setList] = useState(() => saved.ingredients.map((i) => ({ ...i })))
-  const [target, setTarget] = useState(saved.category || meal)
+  const [target, setTarget] = useState(meal || saved.category)
   const [mult, setMult] = useState(1)
   const applyMult = (k) => { setMult(k); setList(saved.ingredients.map((i) => ({ ...i, qty: round(i.qty * k, i.unit) }))) }
   const add = () => {
-    actions.addFoods(list.filter((i) => i.qty > 0).map(strip), target)
-    toast(`${saved.name} ajouté · ${fmt(sumFoods(list).kcal)} kcal`)
+    addFoods(list.filter((i) => i.qty > 0).map(strip), target)
     done()
   }
   return (
     <div className="flex flex-col gap-3.5">
       <Back onClick={back} />
-      <div><h3 className="text-[19px] font-bold t1">{saved.name}</h3><p className="text-[12.5px] t3">Ajuste uniquement les quantités</p></div>
+      <div><h3 className="text-[19px] font-bold t1">{saved.name}</h3><p className="text-[12.5px] t3">Ajuste les quantités et la préparation</p></div>
       <div className="flex flex-wrap items-center gap-2"><span className="cap">Multiplicateur</span>{[0.5, 1, 1.5, 2].map((k) => <button key={k} type="button" className="chip" data-active={mult === k} onClick={() => applyMult(k)}>×{String(k).replace('.', ',')}</button>)}</div>
-      <ul className="flex flex-col gap-2">{list.map((i) => <QtyRow key={i.id} ing={i} onChange={(qty) => { setMult(0); setList((l) => l.map((x) => (x.id === i.id ? { ...x, qty } : x))) }} />)}</ul>
+      <ul className="flex flex-col gap-2">{list.map((i) => <QtyRow key={i.id} ing={i} onPrep={(f) => setList((l) => l.map((x) => x.id === i.id ? f : x))} onChange={(qty) => { setMult(0); setList((l) => l.map((x) => (x.id === i.id ? { ...x, qty } : x))) }} />)}</ul>
       <Totals list={list} />
       <MealChips value={target} onChange={setTarget} />
       <GlassButton variant="primary" onClick={add}>Ajouter au journal · {MEAL_LABEL[target]}</GlassButton>
@@ -88,21 +87,16 @@ function AdjustView({ saved, meal, done, back }) {
 function EditView({ saved, back, open }) {
   const { state, actions } = useControlla()
   const { toast } = useUI()
-  const catalog = useMemo(() => getFoodCatalog(), [])
   const [name, setName] = useState(saved?.name || '')
   const [category, setCategory] = useState(saved?.category || 'lunch')
   const [list, setList] = useState(() => (saved?.ingredients || []).map((i) => ({ ...i })))
-  const [q, setQ] = useState('')
   const [manual, setManual] = useState(false)
-  const [offSearch, setOffSearch] = useState(false)
   const [f, setF] = useState({ name: '', unit: 'g', qty: '100', kcal: '', p: '', c: '', l: '' })
-  const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-  const results = q.trim() ? catalog.filter((c) => norm(c.name).includes(norm(q.trim()))).slice(0, 6) : []
-  const addFromCatalog = (c) => { setList((l) => [...l, { ...c, id: uid() }]); setQ('') }
+  const addFromCatalog = (c) => setList((l) => [...l, normalizeFoodPrep({ ...c, id: uid() })])
   const addManual = () => {
     const n = (v) => parse(v)
     const kcal = f.kcal === '' ? Math.round(n(f.p) * 4 + n(f.c) * 4 + n(f.l) * 9) : n(f.kcal)
-    setList((l) => [...l, { id: uid(), name: f.name.trim(), unit: f.unit, portionLabel: f.unit === 'portion' ? 'unité' : undefined, qty: n(f.qty) || 1, step: f.unit === 'portion' ? 1 : 10, per: { kcal, protein: n(f.p), carbs: n(f.c), fat: n(f.l) } }])
+    setList((l) => [...l, { id: uid(), name: f.name.trim(), unit: f.unit, portionLabel: f.unit === 'portion' ? 'unité' : undefined, qty: n(f.qty) || 1, prepState: f.prepState || 'unspecified', step: f.unit === 'portion' ? 1 : 10, per: { kcal, protein: n(f.p), carbs: n(f.c), fat: n(f.l) } }])
     setF({ name: '', unit: 'g', qty: '100', kcal: '', p: '', c: '', l: '' }); setManual(false)
   }
   const save = () => {
@@ -121,18 +115,18 @@ function EditView({ saved, back, open }) {
       <div>
         <p className="cap mb-2">Ingrédients (quantités par défaut)</p>
         {list.length === 0 && <p className="rounded-2xl p-3 text-[13.5px] t3" style={{ background: 'var(--inset)' }}>Ajoute des ingrédients depuis le catalogue ou en saisie manuelle.</p>}
-        <ul className="flex flex-col gap-2">{list.map((i) => <QtyRow key={i.id} ing={i} onChange={(qty) => setList((l) => l.map((x) => (x.id === i.id ? { ...x, qty } : x)))} onRemove={() => setList((l) => l.filter((x) => x.id !== i.id))} />)}</ul>
+        <ul className="flex flex-col gap-2">{list.map((i) => <QtyRow key={i.id} ing={i} onPrep={(f) => setList((l) => l.map((x) => x.id === i.id ? f : x))} onChange={(qty) => setList((l) => l.map((x) => (x.id === i.id ? { ...x, qty } : x)))} onRemove={() => setList((l) => l.filter((x) => x.id !== i.id))} />)}</ul>
       </div>
       {list.length > 0 && <Totals list={list} />}
 
       <div className="rounded-[22px] p-3.5" style={{ background: 'var(--inset)', boxShadow: 'inset 0 0 0 1px var(--sep)' }}>
-        <button type="button" className="chip mb-2" aria-expanded={offSearch} onClick={() => setOffSearch((v) => !v)}>{offSearch ? 'Fermer Open Food Facts' : 'Chercher sur Open Food Facts'}</button>
-        {offSearch && <div className="mb-3"><OffPicker open={open} offline={state.settings.offline} addLabel="Ajouter l’ingrédient"
-          onManual={() => setManual(true)}
-          onAdd={(p, grams) => { setList((l) => [...l, foodFromProduct(p, grams, category)]); setOffSearch(false) }} /></div>}
-        <label className="relative block"><Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 t3" aria-hidden /><input className="field !pl-10" type="search" placeholder="Chercher dans le catalogue…" aria-label="Chercher un ingrédient" value={q} onChange={(e) => setQ(e.target.value)} /></label>
-        {results.length > 0 && <div className="mt-2 flex flex-wrap gap-2">{results.map((c) => <button key={c.name} type="button" className="chip" onClick={() => addFromCatalog(c)}><Plus size={13} aria-hidden />{c.name}</button>)}</div>}
-        {q.trim() && results.length === 0 && <p className="mt-2 text-[13px] t3">Aucun résultat : utilise la saisie manuelle.</p>}
+        <FoodSearch meal={category} ingredientMode offline={state.settings.offline} onAdd={(foods) => foods.forEach(addFromCatalog)}
+          onMeal={(m) => { const t = sumFoods(m.ingredients); addFromCatalog({ name: m.name, unit: 'portion', portionLabel: 'portion', qty: 1, step: 0.5, per: t, prepState: 'unspecified' }) }}
+          onQuickMeal={(m) => { const t = sumFoods(m.ingredients); addFromCatalog({ name: m.name, unit: 'portion', portionLabel: 'portion', qty: 1, step: 0.5, per: t, prepState: 'unspecified' }) }}
+          onManual={(food) => {
+            if (food) setF({ name: food.name, unit: food.unit, qty: String(food.qty), kcal: String(food.per.kcal), p: String(food.per.protein), c: String(food.per.carbs), l: String(food.per.fat), prepState: food.prepState })
+            setManual(true)
+          }} />
         <button type="button" className="mt-2 min-h-[40px] text-[14px] font-bold" style={{ color: 'var(--accent)' }} aria-expanded={manual} onClick={() => setManual((v) => !v)}>{manual ? 'Masquer la saisie manuelle' : '+ Saisie manuelle'}</button>
         {manual && (
           <div className="fade-up mt-1 flex flex-col gap-2.5">
@@ -141,6 +135,7 @@ function EditView({ saved, back, open }) {
               <Field label="Unité"><select className="field !min-h-[42px]" value={f.unit} onChange={(e) => setF((s) => ({ ...s, unit: e.target.value }))}><option value="g">grammes</option><option value="ml">millilitres</option><option value="portion">unité</option></select></Field>
               {inp('qty', 'Quantité de base', '100')}
             </div>
+            <PrepControl food={{ name: f.name, prepState: f.prepState }} onChange={(prepState) => setF((s) => ({ ...s, prepState }))} />
             <p className="text-[12px] t3">Valeurs {f.unit === 'portion' ? 'par unité' : `pour 100 ${f.unit}`} :</p>
             <div className="grid grid-cols-4 gap-2">{inp('kcal', 'kcal', 'auto')}{inp('p', 'Prot.', '0')}{inp('c', 'Gluc.', '0')}{inp('l', 'Lip.', '0')}</div>
             <GlassButton size="sm" disabled={!f.name.trim()} onClick={addManual}>Ajouter l'ingrédient</GlassButton>
@@ -153,13 +148,13 @@ function EditView({ saved, back, open }) {
 }
 
 /** Onglet "Mes repas" du Bottom Sheet : liste, ajustement des quantités, création / édition / duplication / suppression. */
-export default function SavedMealsTab({ meal, done, open }) {
+export default function SavedMealsTab({ meal, done, open, initialSaved, add }) {
   const { state, actions } = useControlla()
   const { toast } = useUI()
-  const [view, setView] = useState({ name: 'list' })
+  const [view, setView] = useState(initialSaved ? { name: 'adjust', meal: initialSaved } : { name: 'list' })
   const list = () => setView({ name: 'list' })
 
-  if (view.name === 'adjust') return <AdjustView saved={view.meal} meal={meal} done={done} back={list} />
+  if (view.name === 'adjust') return <AdjustView saved={view.meal} meal={meal} done={done} back={list} add={add} />
   if (view.name === 'edit') return <EditView saved={view.meal} back={list} open={open} />
 
   return (
@@ -177,6 +172,7 @@ export default function SavedMealsTab({ meal, done, open }) {
                 <p className="mt-0.5 text-[12px] t3">P {fmt(t.protein)} · G {fmt(t.carbs)} · L {fmt(t.fat)} g</p>
               </button>
               <div className="mt-2 flex justify-end gap-1.5">
+                <button type="button" className="icon-btn icon-btn-sm" aria-label={state.favoriteFoods.includes('meal:' + m.id) ? 'Retirer des favoris' : 'Ajouter aux favoris'} onClick={() => actions.toggleFavoriteFood('meal:' + m.id)}><Star size={16} fill={state.favoriteFoods.includes('meal:' + m.id) ? 'currentColor' : 'none'} /></button>
                 <button type="button" className="icon-btn icon-btn-sm" aria-label={`Modifier ${m.name}`} onClick={() => setView({ name: 'edit', meal: m })}><Pencil size={16} /></button>
                 <button type="button" className="icon-btn icon-btn-sm" aria-label={`Dupliquer ${m.name}`} onClick={() => { actions.duplicateMeal(m.id); toast('Repas dupliqué') }}><Copy size={16} /></button>
                 <button type="button" className="icon-btn icon-btn-sm" aria-label={`Supprimer ${m.name}`} style={{ color: 'var(--c-bad)' }} onClick={() => { actions.removeMeal(m.id); toast(`${m.name} supprimé`, { action: { label: 'Annuler', onClick: () => actions.restoreMeal(m) }, duration: 5000 }) }}><Trash2 size={16} /></button>

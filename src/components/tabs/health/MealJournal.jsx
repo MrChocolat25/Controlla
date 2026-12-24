@@ -8,6 +8,8 @@ import { MEALS } from '../../../data/mockData.js'
 import { foodTotals, qtyLabel, sumFoods } from '../../../lib/health.js'
 import { fmt, fmtShortDate, todayISO, uid } from '../../../lib/format.js'
 import NutriScore from '../../ui/NutriScore.jsx'
+import PrepControl from '../../health/PrepControl.jsx'
+import { prepLabel, prepYield } from '../../../lib/foodPrep.js'
 
 const ICONS = { breakfast: Coffee, lunch: Salad, dinner: Moon, snack: Cookie }
 
@@ -15,6 +17,7 @@ function FoodRow({ f }) {
   const { actions } = useControlla()
   const { toast } = useUI()
   const [moving, setMoving] = useState(false)
+  const [editing, setEditing] = useState(false)
   const remove = () => {
     actions.removeFood(f.id)
     toast(`${f.name} supprimé`, { action: { label: 'Annuler', onClick: () => actions.restoreFood(f) }, duration: 5000 })
@@ -31,14 +34,16 @@ function FoodRow({ f }) {
       <div className="mt-2 flex items-center justify-between">
         <div className="flex items-center gap-1">
           <button type="button" className="icon-btn icon-btn-sm" aria-label={`Diminuer la quantité de ${f.name}`} onClick={() => actions.adjustFood(f.id, -1)}><Minus size={16} /></button>
-          <span className="min-w-[64px] text-center text-[14.5px] font-bold t1">{qtyLabel(f)}</span>
+          <span className="min-w-[64px] text-center text-[14.5px] font-bold t1">{qtyLabel(f)}{prepYield(f.name) ? ' · ' + prepLabel(f.prepState) : ''}</span>
           <button type="button" className="icon-btn icon-btn-sm" aria-label={`Augmenter la quantité de ${f.name}`} onClick={() => actions.adjustFood(f.id, 1)}><Plus size={16} /></button>
         </div>
         <div className="flex gap-1.5">
+          {prepYield(f.name) && <button type="button" className="chip" aria-expanded={editing} onClick={() => setEditing((v) => !v)} aria-label={`Modifier la préparation de ${f.name}`}>Préparation</button>}
           <button type="button" className="icon-btn icon-btn-sm" aria-label="Déplacer vers un autre repas" aria-expanded={moving} aria-controls={`move-${f.id}`} onClick={() => setMoving((v) => !v)}><ArrowRightLeft size={16} /></button>
           <button type="button" className="icon-btn icon-btn-sm" aria-label={`Supprimer ${f.name}`} onClick={remove} style={{ color: 'var(--c-bad)' }}><Trash2 size={16} /></button>
         </div>
       </div>
+      {editing && <div className="mt-3"><PrepControl food={f} onChange={(v) => actions.setFoodPrep(f.id, v)} /></div>}
       <div className="acc" data-open={moving}>
         <div id={`move-${f.id}`} inert={!moving}>
           <div className="flex flex-wrap gap-2 pt-3">
@@ -60,7 +65,7 @@ export default function MealJournal() {
   const [open, setOpen] = useState({ breakfast: true, lunch: true })
 
   const saveFav = (m, items) => {
-    actions.saveMeal({ id: uid(), name: `${m.label} du ${fmtShortDate(todayISO())}`, category: m.id, ingredients: items.map((f) => ({ id: uid(), name: f.name, unit: f.unit, portionLabel: f.portionLabel, qty: f.qty, step: f.step, per: f.per })) })
+    actions.saveMeal({ id: uid(), name: `${m.label} du ${fmtShortDate(todayISO())}`, category: m.id, ingredients: items.map((f) => ({ ...f, id: uid() })) })
     toast('Repas enregistré dans « Mes repas »', { action: { label: 'Voir', onClick: () => openModal('addFood', { meal: m.id, tab: 'mine' }) } })
   }
 

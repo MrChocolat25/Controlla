@@ -1,0 +1,24 @@
+import { useState } from 'react'
+import GlassSegmentedControl from '../glass/GlassSegmentedControl.jsx'
+import SummaryCard from './finance/SummaryCard.jsx'
+import TrialsSection from './finance/TrialsSection.jsx'
+import FixedSection from './finance/FixedSection.jsx'
+import SubscriptionsSection from './finance/SubscriptionsSection.jsx'
+import CategoryBreakdown from './finance/CategoryBreakdown.jsx'
+
+/** Onglet 3 — Finances : synthèse, essais gratuits, charges fixes, abonnements, répartition. */
+export default function FinanceTab() {
+  const [view, setView] = useState('all')
+  const show = (k) => view === 'all' || view === k
+  return (
+    <div className="flex flex-col gap-4">
+      <SummaryCard onAlert={() => setView('trials')} />
+      <GlassSegmentedControl ariaLabel="Vue Finances" value={view} onChange={setView}
+        options={[{ value: 'all', label: 'Tout' }, { value: 'trials', label: 'Essais' }, { value: 'fixed', label: 'Charges' }, { value: 'subs', label: 'Abos' }]} />
+      {show('trials') && <TrialsSection />}
+      {show('fixed') && <FixedSection />}
+      {show('subs') && <SubscriptionsSection />}
+      {view === 'all' && <CategoryBreakdown />}
+    </div>
+  )
+}

@@ -3,6 +3,7 @@ name: Publish Controlla
 on:
   push:
     branches:
+      - main
       - feat/open-food-facts
   workflow_dispatch:
 
@@ -36,6 +37,7 @@ jobs:
         with:
           path: dist
   deploy:
+    if: github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     environment:

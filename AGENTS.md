@@ -46,4 +46,4 @@ Tailwind emits utility classes in `@layer utilities`, and CSS outside any cascad
 
 ## Publication
 
-When changes are ready, run the tests and build, commit the intended files, and push the working feature branch to origin. The owner has authorized these pushes. Never push directly to main or force-push. Preserve unrelated local files. Pushes to feat/open-food-facts trigger the GitHub Pages deployment.
+When changes are ready, run the tests and build, commit the intended files, and push the working feature branch to origin. The owner has authorized these pushes. Never push directly to main or force-push. Preserve unrelated local files. Pull requests merged into main trigger the GitHub Pages deployment.

@@ -15,7 +15,7 @@ export default function WeightSheet({ open, onClose }) {
   const { toast } = useUI()
   const last = state.weights[state.weights.length - 1]
   const [w, setW] = useState(String(state.profile.weightKg))
-  const [fat, setFat] = useState(String(last.bodyFatPct))
+  const [fat, setFat] = useState(last?.bodyFatPct == null ? '' : String(last.bodyFatPct))
   const wv = num(w)
   const valid = wv >= 30 && wv <= 250
   const newBmr = valid ? computeBMR({ ...state.profile, weightKg: wv }) : 0
@@ -23,7 +23,7 @@ export default function WeightSheet({ open, onClose }) {
 
   const save = () => {
     const delta = Math.round((wv - state.profile.weightKg) * 10) / 10
-    actions.addWeight({ weightKg: wv, fatPct: Number.isFinite(num(fat)) ? num(fat) : undefined })
+    actions.addWeight({ weightKg: wv, fatPct: fat.trim() && Number.isFinite(num(fat)) ? num(fat) : undefined })
     toast(`Pesée ajoutée : ${fmt(wv, 1)} kg (${delta > 0 ? '+' : delta < 0 ? '−' : '±'}${fmt(Math.abs(delta), 1)})`)
     onClose()
   }

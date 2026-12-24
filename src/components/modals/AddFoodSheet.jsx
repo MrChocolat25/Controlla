@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Loader2, Sparkles, X, Search, ScanLine, BookOpen, PenLine, ChevronDown } from 'lucide-react'
 import GlassSheet from '../glass/GlassSheet.jsx'
 import GlassButton from '../glass/GlassButton.jsx'
@@ -25,8 +25,8 @@ function MealPicker({ value, onChange }) {
 
 function ScanTab({ meal, setMeal, done, open, onManual, add }) {
   const { state } = useControlla()
-  return <OffPicker open={open} offline={state.settings.offline} scanOnly onAdd={(p, grams) => add([foodFromProduct(p, grams, meal)], meal)} onAddFood={(f) => add([f], meal)}
-    onManual={(p, grams, prepared) => onManual(prepared ? { ...prepared, qty: grams } : foodFromProduct(p, grams, meal))}>
+  return <OffPicker open={open} offline={state.settings.offline} scanOnly onExit={done} onAdd={(p, grams) => add([foodFromProduct(p, grams, meal)], meal)} onAddFood={(f) => add([f], meal)}
+    onManual={(p, grams, prepared) => onManual(prepared ? { ...prepared, qty: grams } : p ? foodFromProduct(p, grams, meal) : null)}>
     <MealPicker value={meal} onChange={setMeal} />
   </OffPicker>
 }
@@ -129,6 +129,10 @@ export default function AddFoodSheet({ open, onClose, meal: initialMeal = 'lunch
   const [count, setCount] = useState(0)
   const [announcement, setAnnouncement] = useState('')
   const [selectedMeal, setSelectedMeal] = useState(null)
+  const scanTile = useRef(null), returnToScan = useRef(false)
+  useEffect(() => {
+    if (tab === 'search' && returnToScan.current) { scanTile.current?.focus(); returnToScan.current = false }
+  }, [tab])
   useEffect(() => setMeal(initialMeal), [initialMeal])
   const onManual = (food) => { setManualInitial(food); setTab('manual') }
   const add = (foods, target = meal) => {
@@ -153,7 +157,7 @@ export default function AddFoodSheet({ open, onClose, meal: initialMeal = 'lunch
   return <GlassSheet open={open} onClose={onClose} title="Ajouter un aliment" headerContent={header}
     footer={<GlassButton variant="primary" className="w-full rounded-full" onClick={onClose}>Terminé</GlassButton>}>
     <div className="no-scrollbar -mx-1 mb-4 flex gap-2 overflow-x-auto px-1 pb-1" aria-label="Modes d'ajout">
-      {tiles.map(({ id, label, icon: Icon }) => <button key={id} type="button" aria-label={label} aria-pressed={tab === id}
+      {tiles.map(({ id, label, icon: Icon }) => <button key={id} ref={id === 'scan' ? scanTile : undefined} type="button" aria-label={label} aria-pressed={tab === id}
         className="flex min-h-[72px] min-w-[65px] flex-none flex-col items-center justify-center gap-1 rounded-2xl border px-2 text-[12px] font-semibold t1"
         style={{ borderColor: tab === id ? 'var(--accent)' : 'var(--sep)', background: tab === id ? 'color-mix(in srgb, var(--accent) 12%, var(--inset))' : 'var(--inset)', boxShadow: tab === id ? '0 0 12px color-mix(in srgb, var(--accent) 22%, transparent)' : 'none' }}
         onClick={() => { setTab(id); if (id === 'mine') setSelectedMeal(null) }}><Icon size={22} aria-hidden />{label}</button>)}
@@ -161,7 +165,7 @@ export default function AddFoodSheet({ open, onClose, meal: initialMeal = 'lunch
     <span className="sr-only" aria-live="polite" key={announcement + count}>{announcement}</span>
     {tab === 'search' && <FoodSearch meal={meal} offline={state.settings.offline} onAdd={add} onManual={onManual}
       onQuickMeal={(m) => add(m.ingredients, meal)} onMeal={(m) => { setSelectedMeal(m); setTab('mine') }} />}
-    {tab === 'scan' && <ScanTab {...props} open={open} onManual={onManual} />}
+    {tab === 'scan' && <ScanTab {...props} done={() => { returnToScan.current = true; setTab('search') }} open={open} onManual={onManual} />}
     {tab === 'manual' && <ManualTab {...props} initial={manualInitial} />}
     {tab === 'ai' && <AITab {...props} />}
     {tab === 'mine' && <SavedMealsTab {...props} open={open} initialSaved={selectedMeal} />}

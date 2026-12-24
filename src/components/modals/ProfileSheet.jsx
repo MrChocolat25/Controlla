@@ -25,7 +25,7 @@ export default function ProfileSheet({ open, onClose }) {
   const g0 = GOALS[p.goalType]
   const initKcal = p.goalType === 'maintain' ? 0 : Math.abs(p.targetDeltaKcal) || g0.def
   const [d, setD] = useState({
-    weightKg: String(p.weightKg), heightCm: String(p.heightCm), age: String(p.age), sex: p.sex,
+    weightKg: p.weightKg ? String(p.weightKg) : '', heightCm: p.heightCm ? String(p.heightCm) : '', age: p.age ? String(p.age) : '', sex: p.sex || '',
     goalType: p.goalType, mode: p.goalInputMode || 'kcal', kcal: initKcal, kcalText: String(initKcal || ''),
     weekly: Math.round((Math.abs(p.targetWeeklyKg) || kcalToWeekly(initKcal)) / 0.05) * 0.05,
     target: p.targetWeightKg ? String(p.targetWeightKg) : '',
@@ -44,7 +44,7 @@ export default function ProfileSheet({ open, onClose }) {
   const commitKcalText = () => { const v = clamp(Math.round(num(d.kcalText) || g.min), g.min, g.max); setKcal(v) }
 
   const draft = { weightKg: num(d.weightKg), heightCm: num(d.heightCm), age: num(d.age), sex: d.sex, goalType: d.goalType }
-  const valid = draft.weightKg >= 30 && draft.weightKg <= 250 && draft.heightCm >= 120 && draft.heightCm <= 230 && draft.age >= 12 && draft.age <= 100
+  const valid = draft.weightKg >= 30 && draft.weightKg <= 250 && draft.heightCm >= 120 && draft.heightCm <= 230 && draft.age >= 12 && draft.age <= 100 && ['male', 'female'].includes(draft.sex)
   const abs = maintain ? 0 : d.kcal
   const adj = (g.sign || 0) * abs
   const bmr = valid ? computeBMR(draft) : 0

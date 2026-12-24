@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createInitialState } from '../data/mockData.js'
+import { createDemoState as createInitialState } from '../data/mockData.js'
 import { migrateState } from './migrate.js'
 import { todayISO } from './format.js'
 import { estimateMealFromText } from '../services/dataAdapter.js'

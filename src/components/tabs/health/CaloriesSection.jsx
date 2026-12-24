@@ -20,7 +20,7 @@ export default function CaloriesSection() {
   const b = computeBudget(state)
   const m = macroTargets(state.profile)
   const t = sumFoods(state.meals)
-  const over = b.remaining < 0
+  const over = !!b.bmr && b.remaining < 0
 
   const macros = [
     { id: 'protein', label: 'Protéines', color: 'var(--c-protein)', val: t.protein, max: m.protein },
@@ -39,10 +39,10 @@ export default function CaloriesSection() {
       <div className="my-5 flex justify-center">
         <Ring size={184} stroke={16} value={b.eaten / b.target} from={over ? 'var(--c-bad)' : 'var(--c-good)'} to={over ? 'var(--c-warn)' : 'var(--c-ev)'}>
           <span className="big-num text-[46px]" style={{ color: over && mode === 'remaining' ? 'var(--c-bad)' : 'var(--text)' }}>
-            {mode === 'remaining' ? signed(b.remaining).replace('+', '') : fmt(b.eaten)}
+            {mode === 'remaining' ? (b.bmr ? signed(b.remaining).replace('+', '') : '—') : fmt(b.eaten)}
           </span>
           <span className="mt-1 text-[13px] font-semibold t3">
-            {mode === 'remaining' ? (over ? 'kcal en trop' : 'kcal restantes') : `kcal sur ${fmt(b.target)}`}
+            {mode === 'remaining' ? (!b.bmr ? 'Profil à compléter' : over ? 'kcal en trop' : 'kcal restantes') : `kcal sur ${fmt(b.target)}`}
           </span>
         </Ring>
       </div>
@@ -71,7 +71,7 @@ export default function CaloriesSection() {
       {/* Macros */}
       <div className="mt-5 flex flex-col gap-3.5">
         {macros.map((x) => {
-          const ex = Math.round(x.val - x.max)
+          const ex = x.max > 0 ? Math.round(x.val - x.max) : 0
           return (
             <div key={x.id}>
               <div className="mb-1.5 flex items-baseline justify-between">

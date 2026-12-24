@@ -22,7 +22,8 @@ export function paceLabel(goalType, absKcal) {
 }
 
 /** Mifflin-St Jeor : 10·poids + 6,25·taille − 5·âge + (5 | −161) */
-export function computeBMR({ weightKg, heightCm, age, sex }) {
+export function computeBMR({ weightKg, heightCm, age, sex } = {}) {
+  if (![weightKg, heightCm, age].every((v) => Number.isFinite(v) && v > 0) || !['male', 'female'].includes(sex)) return 0
   return Math.round(10 * weightKg + 6.25 * heightCm - 5 * age + (sex === 'female' ? -161 : 5))
 }
 
@@ -65,8 +66,8 @@ export function computeBudget(state) {
 /** Cibles macros stables sur la journée (base BMR × 1,2 + ajustement), indépendantes des calories actives. */
 export function macroTargets(profile) {
   const kcal = Math.round(computeBMR(profile) * 1.2 + goalAdjustment(profile))
-  const protein = Math.round(profile.weightKg * GOALS[profile.goalType].proteinPerKg)
-  const fat = Math.round(profile.weightKg * 0.9)
+  const protein = Math.round((profile.weightKg || 0) * (GOALS[profile.goalType] || GOALS.maintain).proteinPerKg)
+  const fat = Math.round((profile.weightKg || 0) * 0.9)
   const carbs = Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4))
   return { kcal, protein, carbs, fat }
 }
@@ -85,7 +86,7 @@ export function sleepSummary(sleep) {
   const { deep, light, rem, awake } = sleep.stages
   const inBed = deep + light + rem + awake
   const asleep = deep + light + rem
-  const pct = (m) => (m / inBed) * 100
+  const pct = (m) => inBed > 0 ? (m / inBed) * 100 : 0
   return {
     asleep, inBed,
     stages: [
@@ -99,6 +100,7 @@ export function sleepSummary(sleep) {
 }
 
 export function fitnessScore(state) {
+  if (state.sleep.score == null || state.vitals.restingHr == null || !computeBMR(state.profile)) return 0
   const sl = sleepSummary(state.sleep)
   const m = macroTargets(state.profile)
   const protein = sumFoods(state.meals).protein
@@ -116,12 +118,13 @@ export const scoreLabel = (s) => (s >= 80 ? 'Excellente' : s >= 65 ? 'Bonne' : s
 
 /** Analyse du jour (IA simulée) : règles dépendant de l'état réel du Sandbox. */
 export function buildInsights(state) {
+  if (!computeBMR(state.profile)) return [{ tone: 'info', short: 'Renseigne ton profil pour calculer tes objectifs.', text: 'Complète Profil & Objectifs pour activer les estimations.' }]
   const out = []
   const b = computeBudget(state)
   const m = macroTargets(state.profile)
   const t = sumFoods(state.meals)
   const sl = sleepSummary(state.sleep)
-  const pPct = t.protein / m.protein
+  const pPct = m.protein ? t.protein / m.protein : 0
 
   const todaySessions = (state.sport?.sessions || []).filter((x) => x.date === todayISO())
   const sportKcal = sportKcalToday(state.sport?.sessions)
@@ -129,7 +132,7 @@ export function buildInsights(state) {
     out.push({ tone: 'good', short: sportKcal > 0 ? `Séance terminée : +${sportKcal} kcal actives ajoutées à ton budget.` : 'Séance terminée : bravo, belle régularité.', text: `Bravo, séance terminée${sportKcal > 0 ? ` : +${sportKcal} kcal actives ajoutées à ton budget` : ''}. Pense à une collation riche en protéines pour bien récupérer.` })
   if (pPct < 0.6)
     out.push({ tone: 'warn', short: `Protéines à ${Math.round(pPct * 100)} % de l'objectif : ajoute une source maigre.`, text: `Protéines à ${Math.round(pPct * 100)} % de l'objectif (${Math.round(t.protein)} / ${m.protein} g). Un skyr, des œufs ou du poulet te remettraient sur la bonne voie.` })
-  if (sl.deepPct < 15)
+  if (state.sleep.score != null && sl.inBed > 0 && sl.deepPct < 15)
     out.push({ tone: 'sleep', short: `Sommeil profond faible (${Math.round(sl.deepPct)} %) : soirée calme conseillée.`, text: `Sommeil profond faible (${fmtDuration(sl.stages[0].min)}, ${Math.round(sl.deepPct)} %). Privilégie une intensité modérée et une soirée calme pour récupérer.` })
   if (b.remaining < 0)
     out.push({ tone: 'warn', short: `Budget dépassé de ${fmt(-b.remaining)} kcal : dîner léger conseillé.`, text: `Budget dépassé de ${fmt(-b.remaining)} kcal. Une marche de 20 minutes ou un dîner léger rééquilibrera la journée.` })
@@ -190,6 +193,7 @@ export function weekSeries(entries, todayValue, today = todayISO()) {
 
 export function weightDelta7(state) {
   const last = state.weights[state.weights.length - 1]
+  if (!last) return { last: null, delta: 0, good: false }
   const ref = [...state.weights].reverse().find((w) => w.date <= addDays(todayISO(), -7)) || state.weights[0]
   const delta = Math.round((last.weightKg - ref.weightKg) * 10) / 10
   const g = state.profile.goalType

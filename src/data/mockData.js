@@ -125,11 +125,13 @@ function foodFromOff(p, grams, meal) {
 }
 const byName = (n) => OFF_PRODUCTS.find((p) => p.product_name === n)
 
-export function createInitialState() {
+export function createDemoState() {
   const today = todayISO()
   // Données de santé du jour générées de façon déterministe (stables toute la journée, variées d'un jour à l'autre)
   const bundle = todayBundle(today, 0, new Date().getHours())
   return {
+    demoMode: true,
+    onboardingDone: true,
     _version: 4,
     // Dernier jour réellement actif : le passage de jour (rollover) archive les historiques à partir de cette date
     lastActiveDate: today,
@@ -219,6 +221,26 @@ export function createInitialState() {
       { id: 'gmail', name: 'Gmail', source: 'Google OAuth · lecture seule', status: 'offline', lastSync: minsAgo(60 * 26), icon: 'mail' },
       { id: 'cal', name: 'Calendrier', source: 'CalDAV / Google Agenda', status: 'connected', lastSync: minsAgo(18), icon: 'calendar' },
     ],
+  }
+}
+
+// Aucun historique ni mesure fictive n’est ajouté au premier lancement.
+export function createInitialState() {
+  const demo = createDemoState()
+  return {
+    ...demo, demoMode: false, onboardingDone: false,
+    profile: { ...demo.profile, displayName: '', sex: null, age: 0, heightCm: 0, weightKg: 0, streakDays: 0 },
+    foodHistory: [], bestFoodStreak: 0, savedMeals: [], foodUsage: [], favoriteFoods: [], favoriteFoodItems: [],
+    meals: [], water: 0, activity: { activeKcal: 0, steps: 0, stepsGoal: 10000 },
+    sleep: { date: demo.lastActiveDate, score: null, stages: { deep: 0, light: 0, rem: 0, awake: 0 }, source: null },
+    vitals: { restingHr: null, hrSeries24h: [], spo2: null },
+    history: { steps: [], sleepMin: [], sleepScore: [], restingHr: [] }, weights: [], balanceSeries: [],
+    sport: { ...demo.sport, programs: [], sessions: [], records: [], active: null, rest: null },
+    devices: { lights: [], activeRoutine: null, pc: { ...demo.devices.pc, state: 'sleep', configured: false } },
+    roole: { ...demo.roole, month: { km: 0, drivingMin: 0 }, trips: [] },
+    stations: [], favorites: [], finance: [], agenda: [], plannedWorkout: { programId: null },
+    tasks: [], shopping: [], mails: [],
+    connectors: demo.connectors.map((c) => ({ ...c, status: 'offline', lastSync: null })),
   }
 }
 

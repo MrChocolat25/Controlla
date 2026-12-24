@@ -33,11 +33,11 @@ export default function DevicesTab() {
       <GlassAccordion icon={Car} color="var(--c-ev)" title="Voiture" badge={`${fmt(state.roole.month.km, 0)} km ce mois`} open={devicesOpen.car} onToggle={() => toggle('car')}>
         <CarSection />
       </GlassAccordion>
-      <GlassAccordion icon={House} color="var(--c-warm)" title="Maison" badge={lightsOn ? `${lightsOn} lumière${lightsOn > 1 ? 's' : ''} ON` : 'Tout éteint'} badgeColor={lightsOn ? 'var(--c-warm)' : 'var(--text-3)'} open={devicesOpen.home} onToggle={() => toggle('home')}>
+      <GlassAccordion icon={House} color="var(--c-warm)" title="Maison" badge={!state.devices.lights.length ? 'Non configuré' : lightsOn ? `${lightsOn} lumière${lightsOn > 1 ? 's' : ''} ON` : 'Tout éteint'} badgeColor={lightsOn ? 'var(--c-warm)' : 'var(--text-3)'} open={devicesOpen.home} onToggle={() => toggle('home')}>
         <HomeSection />
       </GlassAccordion>
-      <GlassAccordion icon={Monitor} color="var(--c-protein)" title="PC fixe" badge={pc.state === 'sleep' ? 'Veille' : `${st.label} · ${m.cpu} % CPU`} badgeColor={st.color} open={devicesOpen.pc} onToggle={() => toggle('pc')}>
-        <PcCard m={m} />
+      <GlassAccordion icon={Monitor} color="var(--c-protein)" title="PC fixe" badge={pc.configured === false ? 'Non configuré' : pc.state === 'sleep' ? 'Veille' : `${st.label} · ${m.cpu} % CPU`} badgeColor={st.color} open={devicesOpen.pc} onToggle={() => toggle('pc')}>
+        {pc.configured === false ? <p className="text-sm t2">Aucun PC configuré. Les commandes simulées sont disponibles en mode démo.</p> : <PcCard m={m} />}
       </GlassAccordion>
     </div>
   )

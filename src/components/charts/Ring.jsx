@@ -5,7 +5,7 @@ export default function Ring({ size = 150, stroke = 14, value = 0, from = 'var(-
   const id = useId()
   const r = (size - stroke) / 2
   const c = 2 * Math.PI * r
-  const v = Math.min(1, Math.max(0, value))
+  const v = Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0
   return (
     <div className="relative flex-none" style={{ width: size, height: size }}>
       <svg width={size} height={size} className="-rotate-90" aria-hidden>

@@ -6,7 +6,7 @@
  * Les actions appellent le dataAdapter en "fire and forget" (mise à jour optimiste).
  */
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
-import { createInitialState, ROUTINES } from '../data/mockData.js'
+import { createDemoState, createInitialState, ROUTINES } from '../data/mockData.js'
 import * as api from '../services/dataAdapter.js'
 import { clamp, round1, todayISO, uid } from '../lib/format.js'
 import { clampWater, computeBMR, foodStreakInfo } from '../lib/health.js'
@@ -17,13 +17,26 @@ import { monthKey } from '../lib/finance.js'
 import { foodKey, recordUsage } from '../lib/foodUsage.js'
 import { normalizeFoodPrep, withPrep } from '../lib/foodPrep.js'
 
-export const STORAGE_KEY = 'controlla_sandbox_v4'
-const LEGACY_KEYS = ['controlla_sandbox_v3', 'controlla_sandbox_v2', 'controlla_sandbox_v1'] // lus une seule fois pour migrer en douceur
+export const STORAGE_KEY = 'controlla_state_v5'
+const LEGACY_KEYS = ['controlla_sandbox_v4', 'controlla_sandbox_v3', 'controlla_sandbox_v2', 'controlla_sandbox_v1']
+export function legacyBackup() {
+  try {
+    for (const key of LEGACY_KEYS) {
+      const raw = localStorage.getItem(key)
+      if (raw) return JSON.parse(raw)
+    }
+  } catch { /* sauvegarde locale indisponible */ }
+  return null
+}
+export function prepareBackup(saved) {
+  if (!saved || typeof saved !== 'object' || Array.isArray(saved) || !saved.profile || !Array.isArray(saved.meals)) return null
+  try { return { ...migrateState(saved, createInitialState(), todayISO()), onboardingDone: true } } catch { return null }
+}
 
 function loadState() {
   const fresh = createInitialState()
   try {
-    const raw = [STORAGE_KEY, ...LEGACY_KEYS].map((k) => localStorage.getItem(k)).find(Boolean)
+    const raw = localStorage.getItem(STORAGE_KEY)
     if (!raw) return fresh
     const merged = migrateState(JSON.parse(raw), fresh, todayISO())
     return rolloverState(merged, todayISO(), { hour: new Date().getHours() })
@@ -66,6 +79,9 @@ export function ControllaProvider({ children }) {
     const patchDevices = (key, patch) => up((s) => ({ ...s, devices: { ...s.devices, [key]: { ...s.devices[key], ...patch } } }))
 
     return {
+      finishOnboarding: (profile = {}) => up((s) => ({ ...s, profile: { ...s.profile, ...profile }, onboardingDone: true })),
+      loadDemo: () => up((s) => ({ ...createDemoState(), settings: s.settings })),
+      importBackup: (backup) => { const prepared = prepareBackup(backup); if (!prepared) return false; up(() => prepared); return true },
       /* ---------- Réglages ---------- */
       setSetting: (key, value) => up((s) => ({ ...s, settings: { ...s.settings, [key]: value } })),
 
@@ -76,14 +92,14 @@ export function ControllaProvider({ children }) {
           let weights = s.weights
           if (patch.weightKg != null && patch.weightKg !== s.profile.weightKg) {
             const last = s.weights[s.weights.length - 1]
-            weights = [...s.weights, { date: todayISO(), ts: new Date().toISOString(), weightKg: patch.weightKg, bodyFatPct: last?.bodyFatPct ?? 18, source: 'manual' }]
+            weights = [...s.weights, { date: todayISO(), ts: new Date().toISOString(), weightKg: patch.weightKg, bodyFatPct: null, source: 'manual' }]
           }
           return { ...s, profile, weights }
         }),
       addWeight: ({ weightKg, fatPct }) =>
         up((s) => {
           const last = s.weights[s.weights.length - 1]
-          const entry = { date: todayISO(), ts: new Date().toISOString(), weightKg: round1(weightKg), bodyFatPct: fatPct != null ? round1(fatPct) : last?.bodyFatPct ?? 18, source: 'manual' }
+          const entry = { date: todayISO(), ts: new Date().toISOString(), weightKg: round1(weightKg), bodyFatPct: fatPct != null ? round1(fatPct) : null, source: 'manual' }
           return { ...s, weights: [...s.weights, entry], profile: { ...s.profile, weightKg: entry.weightKg } }
         }),
 
@@ -121,6 +137,8 @@ export function ControllaProvider({ children }) {
       addWater: (delta) => up((s) => ({ ...s, water: clampWater(s.water + delta) })),
 
       /* ---------- Appareils ---------- */
+      addRoom: (name) => up((s) => ({ ...s, devices: { ...s.devices, lights: [...s.devices.lights,
+        { entity_id: 'light.' + uid(), state: 'off', attributes: { friendly_name: name.trim(), brightness: 128 } }] } })),
       setLight: (entityId, { on, pct }) => {
         up((s) => ({
           ...s,

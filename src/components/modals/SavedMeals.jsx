@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { ArrowLeft, Copy, Minus, Pencil, Plus, Star, Trash2, X } from 'lucide-react'
+import { ArrowLeft, Copy, Minus, Pencil, Plus, ScanLine, Star, Trash2, X } from 'lucide-react'
+import OffPicker from './OffPicker.jsx'
 import GlassButton from '../glass/GlassButton.jsx'
 import { Field } from '../ui/bits.jsx'
 import { useControlla } from '../../context/ControllaContext.jsx'
@@ -91,6 +92,7 @@ function EditView({ saved, back, open }) {
   const [category, setCategory] = useState(saved?.category || 'lunch')
   const [list, setList] = useState(() => (saved?.ingredients || []).map((i) => ({ ...i })))
   const [manual, setManual] = useState(false)
+  const [scan, setScan] = useState(false)
   const [f, setF] = useState({ name: '', unit: 'g', qty: '100', kcal: '', p: '', c: '', l: '' })
   const addFromCatalog = (c) => setList((l) => [...l, normalizeFoodPrep({ ...c, id: uid() })])
   const addManual = () => {
@@ -120,6 +122,13 @@ function EditView({ saved, back, open }) {
       {list.length > 0 && <Totals list={list} />}
 
       <div className="rounded-[22px] p-3.5" style={{ background: 'var(--inset)', boxShadow: 'inset 0 0 0 1px var(--sep)' }}>
+        {scan ? <OffPicker scanOnly open offline={state.settings.offline} onExit={() => setScan(false)} addLabel="Ajouter aux ingrédients"
+          onManual={(_product, _qty, food) => {
+            if (food) setF({ name: food.name, unit: food.unit, qty: String(food.qty), kcal: String(food.per.kcal), p: String(food.per.protein), c: String(food.per.carbs), l: String(food.per.fat), prepState: food.prepState })
+            setScan(false); setManual(true)
+          }}
+          onAddFood={(food) => { addFromCatalog(food); setScan(false) }} /> :
+          <GlassButton icon={ScanLine} className="mb-3 w-full" onClick={() => setScan(true)}>Scanner un ingrédient</GlassButton>}
         <FoodSearch meal={category} ingredientMode offline={state.settings.offline} onAdd={(foods) => foods.forEach(addFromCatalog)}
           onMeal={(m) => { const t = sumFoods(m.ingredients); addFromCatalog({ name: m.name, unit: 'portion', portionLabel: 'portion', qty: 1, step: 0.5, per: t, prepState: 'unspecified' }) }}
           onQuickMeal={(m) => { const t = sumFoods(m.ingredients); addFromCatalog({ name: m.name, unit: 'portion', portionLabel: 'portion', qty: 1, step: 0.5, per: t, prepState: 'unspecified' }) }}

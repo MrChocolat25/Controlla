@@ -53,6 +53,8 @@ export function migrateState(saved, fresh, today) {
   const merged = mergeDefensive(fresh, saved)
   merged.lastActiveDate = lastActive
   merged._version = 4
+  merged.onboardingDone = saved.onboardingDone ?? true
+  merged.demoMode = saved.demoMode === true
   merged.meals = merged.meals.filter(isObj).map((f) => normalizeFoodPrep(f, f.code ? 'off' : undefined))
   merged.savedMeals = merged.savedMeals.filter(isObj).map((m) => ({ ...m, ingredients: (Array.isArray(m.ingredients) ? m.ingredients : []).filter(isObj).map((f) => normalizeFoodPrep(f, f.code ? 'off' : undefined)) }))
   merged.foodUsage = Array.isArray(saved.foodUsage) ? migrateUsage(saved.foodUsage)
@@ -66,8 +68,6 @@ export function migrateState(saved, fresh, today) {
   if (r && !(typeof r === 'object' && Number.isFinite(r.totalMs) && (Number.isFinite(r.endTimestamp) || Number.isFinite(r.pausedMs)))) merged.sport.rest = null
   const a = merged.sport.active
   if (a && !(typeof a === 'object' && Array.isArray(a.exercises) && typeof a.name === 'string' && a.run)) merged.sport.active = null
-  // Séries indispensables aux graphiques : jamais vides
-  for (const k of ['weights', 'balanceSeries', 'stations']) if (!merged[k].length) merged[k] = fresh[k]
   // Séance prévue : doit référencer un programme existant (sinon jour de repos)
   const pid = merged.plannedWorkout?.programId
   if (pid != null && !merged.sport.programs.some((p) => p.id === pid)) merged.plannedWorkout = { programId: null }

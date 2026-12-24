@@ -353,3 +353,12 @@ Le cache enrichi utilise une nouvelle version. En mode hors ligne, seuls le cata
 Les portions rapides proposent 100 g ou 100 ml, une portion déclarée valide, le paquet entier si son poids ou volume est identifiable et la dernière quantité utilisée. Les lots ambigus et les libellés non numériques sont ignorés. La quantité reste modifiable avec un champ et un curseur. Les totaux sont recalculés pour la quantité choisie.
 
 La notation utilise les seuils indicatifs centralisés dans `BADGE_THRESHOLDS`, par 100 g ou 100 ml. Elle distingue transformation, additifs et nutriments. Les alertes précèdent les indications positives. Les données absentes ne produisent aucun badge positif pour le critère concerné. Une fiche suffisamment incomplète porte une indication neutre. La base crue ou cuite est affichée et les seuils sont recalculés lors d’une conversion. Les conversions de cuisson restent des estimations. Les données Open Food Facts sont collaboratives et peuvent être absentes ou erronées. Les badges ne constituent pas un avis médical.
+
+
+## Scanner et premier démarrage
+
+Le scanner s’ouvre en plein écran et démarre la caméra après autorisation. Le code détecté ouvre la fiche alimentaire. La saisie manuelle reste disponible. Le flash dépend des capacités du navigateur et de la caméra. HTTPS est nécessaire sur téléphone.
+
+Une nouvelle installation démarre avec des données vides. Les informations de profil sont facultatives au démarrage. La démonstration et l’import sont proposés explicitement. Les anciennes données locales restent disponibles pour un import volontaire. Les sauvegardes JSON peuvent être exportées et réimportées depuis le cockpit.
+
+Le stockage actuel reste local à ce navigateur. La gestion de plusieurs profils séparés et la synchronisation entre appareils ne sont pas disponibles dans cette version.

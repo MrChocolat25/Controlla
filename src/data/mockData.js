@@ -9,6 +9,7 @@ import { addDays, todayISO, uid } from '../lib/format.js'
 import { buildHistory, dayBalance, todayBundle } from '../lib/healthSeed.js'
 import { detectPrepState, normalizeFoodPrep } from '../lib/foodPrep.js'
 import { recordUsage } from '../lib/foodUsage.js'
+import { normalizeProduct } from '../lib/openFoodFacts.js'
 
 // PRNG déterministe pour des séries réalistes mais stables
 function rng(seed) {
@@ -31,6 +32,13 @@ export const OFF_PRODUCTS = [
   { code: '3760020507352', product_name: 'Amandes', brands: 'Les Vergers', nutriscore_grade: 'b', nova_group: 1, serving_size: '30 g', serving_quantity: 30, nutriments: { 'energy-kcal_100g': 579, proteins_100g: 21.2, carbohydrates_100g: 21.6, fat_100g: 49.9 } },
   { code: '3228857000852', product_name: 'Escalope de poulet', brands: "Fermiers d'Ici", nutriscore_grade: 'a', nova_group: 1, serving_size: '120 g', serving_quantity: 120, nutriments: { 'energy-kcal_100g': 165, proteins_100g: 31, carbohydrates_100g: 0, fat_100g: 3.6 } },
   { code: '3017620422003', product_name: 'Banane', brands: 'Fruits Frais', nutriscore_grade: 'a', nova_group: 1, serving_size: '120 g', serving_quantity: 120, nutriments: { 'energy-kcal_100g': 89, proteins_100g: 1.1, carbohydrates_100g: 22.8, fat_100g: 0.3 } },
+  // Exemples fictifs du Sandbox pour rechercher une enseigne hors ligne.
+  { code: '9900000000001', product_name: 'Cacahuètes grillées', brands: 'Alesto', stores: 'Lidl', quantity: '250 g', serving_quantity: 30, nova_group: 1, nutriments: { 'energy-kcal_100g': 610, proteins_100g: 25, carbohydrates_100g: 12, fat_100g: 52, sugars_100g: 4, salt_100g: 0.8, fiber_100g: 8 } },
+  { code: '9900000000002', product_name: 'Skyr nature', brands: 'Envia', stores: 'Lidl', quantity: '500 g', serving_quantity: 150, nova_group: 3, nutriments: { 'energy-kcal_100g': 63, proteins_100g: 11, carbohydrates_100g: 4, fat_100g: 0.2, sugars_100g: 4, salt_100g: 0.1 } },
+  { code: '9900000000003', product_name: 'Pâtes complètes', brands: 'Barilla', stores: 'Carrefour', quantity: '500 g', serving_quantity: 80, nova_group: 1, nutriments: { 'energy-kcal_100g': 350, proteins_100g: 13, carbohydrates_100g: 67, fat_100g: 2.5, fiber_100g: 8 } },
+  { code: '9900000000004', product_name: 'Lentilles vertes', brands: 'Côté Table', stores: 'E.Leclerc', quantity: '500 g', serving_quantity: 80, nova_group: 1, nutriments: { 'energy-kcal_100g': 340, proteins_100g: 24, carbohydrates_100g: 55, fat_100g: 1.5, fiber_100g: 11 } },
+  { code: '9900000000005', product_name: 'Flocons d’avoine bio', brands: 'Auchan Bio', stores: 'Auchan', quantity: '500 g', serving_quantity: 50, nova_group: 1, nutriments: { 'energy-kcal_100g': 372, proteins_100g: 13.5, carbohydrates_100g: 58.7, fat_100g: 7, fiber_100g: 10 } },
+  { code: '9900000000006', product_name: 'Lait demi-écrémé', brands: 'Milsani', stores: 'Aldi', quantity: '1 l', serving_quantity: 200, serving_quantity_unit: 'ml', nova_group: 1, nutriments: { 'energy-kcal_100g': 46, proteins_100g: 3.4, carbohydrates_100g: 4.8, fat_100g: 1.5, sugars_100g: 4.8, salt_100g: 0.1 } },
 ]
 
 /**
@@ -297,11 +305,15 @@ const perPiece = (k, g) => ({ kcal: (k.kcal * g) / 100, protein: (k.protein * g)
 /** Catalogue d'ingrédients pour composer un repas : mots-clés IA + produits Open Food Facts. */
 export function buildCatalog() {
   const fromKw = FOOD_KEYWORDS.map((k) => (k.piece
-    ? { name: k.name, unit: 'portion', portionLabel: k.label, qty: 1, step: 1, per: perPiece(k, k.piece) }
+    ? { name: k.name, unit: 'portion', portionLabel: k.label, qty: 1, step: 1, per: perPiece(k, k.piece),
+      facts: { kcal: k.kcal, protein: k.protein, carbs: k.carbs, fat: k.fat }, portionInfo: { unit: 'g', serving: k.piece, whole: null } }
     : { name: k.name, unit: 'g', qty: k.def, step: k.def >= 100 ? 10 : 5, per: { kcal: k.kcal, protein: k.protein, carbs: k.carbs, fat: k.fat } }))
-  const fromOff = OFF_PRODUCTS.map((p) => ({ name: p.product_name, code: p.code, brand: p.brands, nutriscore: p.nutriscore_grade.toUpperCase(), nova: p.nova_group, unit: 'g', qty: p.serving_quantity, step: 10, per: { kcal: p.nutriments['energy-kcal_100g'], protein: p.nutriments.proteins_100g, carbs: p.nutriments.carbohydrates_100g, fat: p.nutriments.fat_100g } }))
+  const fromOff = OFF_PRODUCTS.map(normalizeProduct).map((p) => ({ name: p.product_name, code: p.code, brand: p.brand, store: p.store, searchTokens: p.searchTokens,
+    nutriscore: p.nutriscore_grade, nova: p.nova_group, unit: p.liquid ? 'ml' : 'g', qty: p.serving_quantity, step: 10,
+    facts: p.facts, liquid: p.liquid, additives: p.additives, portionInfo: p.portionInfo,
+    per: { kcal: p.nutriments['energy-kcal_100g'], protein: p.nutriments.proteins_100g, carbs: p.nutriments.carbohydrates_100g, fat: p.nutriments.fat_100g } }))
   const seen = new Set()
-  return [...fromKw, ...fromOff].filter((i) => (seen.has(i.name.toLowerCase()) ? false : seen.add(i.name.toLowerCase())))
+  return [...fromKw, ...fromOff].filter((i) => { const key = i.code || i.name.toLowerCase(); return seen.has(key) ? false : seen.add(key) })
     .map((f) => normalizeFoodPrep(f, 'off'))
 }
 

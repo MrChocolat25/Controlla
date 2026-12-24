@@ -47,3 +47,7 @@ Tailwind emits utility classes in `@layer utilities`, and CSS outside any cascad
 ## Publication
 
 When changes are ready, run the tests and build, commit the intended files, and push the working feature branch to origin. The owner has authorized these pushes. Never push directly to main or force-push. Preserve unrelated local files. Pull requests merged into main trigger the GitHub Pages deployment.
+
+## Publication des versions
+
+À la demande du propriétaire, publier automatiquement chaque version terminée de Controlla. Après les tests et la compilation, enregistrer les fichiers concernés et pousser la branche de travail. Créer une pull request vers `main`, vérifier les contrôles disponibles et la fusionner lorsque ceux-ci réussissent. Vérifier ensuite le déploiement GitHub Pages et communiquer le lien utilisable sur téléphone. Ne pas pousser directement sur `main` ni forcer une fusion en cas d’échec des contrôles. Préserver les fichiers locaux sans rapport avec la demande.

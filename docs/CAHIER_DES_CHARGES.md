@@ -343,3 +343,13 @@ Les féculents et légumineuses emballés d’Open Food Facts sont généralemen
 La carte Hydratation se trouve sous le Journal des repas. Son objectif reste calculé à 33 ml/kg et son apport au score de forme est inchangé. La série alimentaire apparaît dans le header Santé et Calories & Macros. Sa pastille ouvre le détail de la semaine et du record. Le jour se valide dès le premier aliment ajouté et revient en attente si tous les aliments du jour sont supprimés.
 
 Les contrastes des couleurs de texte sont vérifiés sur les fonds de référence clairs et sombres par les tests. Les surfaces vitrées et leurs arrière-plans peuvent varier selon le contenu. La vérification visuelle sur appareil reste utile.
+
+## Recherche par enseigne, portions et notation
+
+La recherche accepte les noms de produits, marques et enseignes, avec ou sans accents et au pluriel. Les résultats couvrant tous les mots passent avant les correspondances partielles. À égalité, la fréquence ou la récence d’usage départage les résultats. Les enseignes reconnues et leurs variantes sont configurées dans `src/lib/foodSearch.js`. La recherche utilise le texte Open Food Facts puis, si utile, les filtres de marque et de magasin. Les produits sont dédupliqués par code-barres ou par nom et marque. La fiche et la recherche sont partagées avec l’éditeur Mes repas.
+
+Le cache enrichi utilise une nouvelle version. En mode hors ligne, seuls le catalogue local, les aliments utilisés et les données déjà disponibles localement sont recherchés. Les requêtes sont annulées lors d’une nouvelle saisie et leur fréquence est limitée. Les tags d’enseigne sont incomplets dans la base collaborative. Une recherche peut donc manquer des produits de distributeur.
+
+Les portions rapides proposent 100 g ou 100 ml, une portion déclarée valide, le paquet entier si son poids ou volume est identifiable et la dernière quantité utilisée. Les lots ambigus et les libellés non numériques sont ignorés. La quantité reste modifiable avec un champ et un curseur. Les totaux sont recalculés pour la quantité choisie.
+
+La notation utilise les seuils indicatifs centralisés dans `BADGE_THRESHOLDS`, par 100 g ou 100 ml. Elle distingue transformation, additifs et nutriments. Les alertes précèdent les indications positives. Les données absentes ne produisent aucun badge positif pour le critère concerné. Une fiche suffisamment incomplète porte une indication neutre. La base crue ou cuite est affichée et les seuils sont recalculés lors d’une conversion. Les conversions de cuisson restent des estimations. Les données Open Food Facts sont collaboratives et peuvent être absentes ou erronées. Les badges ne constituent pas un avis médical.

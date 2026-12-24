@@ -33,22 +33,23 @@ export function detectPrepState(name, { source, category } = {}) {
 }
 const safe = (n) => Number.isFinite(n) && n >= 0 ? n : 0
 const cleanPer = (p) => Object.fromEntries(['kcal', 'protein', 'carbs', 'fat'].map((k) => [k, safe(p?.[k])]))
+const scaleFacts = (facts, ratio) => facts && Object.fromEntries(Object.entries(facts).map(([k, v]) => [k, v == null ? null : safe(v) * ratio]))
 export function withPrep(food, target) {
   const state = validPrep(food.prepState ?? detectPrepState(food.name))
   food = { ...food, name: foodDisplayName(food.name), prepState: state }
   const next = validPrep(target)
   const base = food.prepBase && ['raw', 'cooked', 'unspecified'].includes(food.prepBase.state)
-    ? { state: food.prepBase.state, per: cleanPer(food.prepBase.per) }
-    : { state, per: cleanPer(food.per) }
+    ? { ...food.prepBase, state: food.prepBase.state, per: cleanPer(food.prepBase.per) }
+    : { state, per: cleanPer(food.per), ...(food.facts ? { facts: food.facts } : {}) }
   const yieldRatio = prepYield(food.name)
   if (base.state === 'unspecified' && next !== 'unspecified' && yieldRatio) {
-    return { ...food, prepState: next, prepBase: { state: next, per: base.per }, prepEstimated: false, per: base.per }
+    return { ...food, prepState: next, prepBase: { ...base, state: next }, prepEstimated: false, per: base.per, ...(base.facts ? { facts: base.facts } : {}) }
   }
-  if (next === base.state) return { ...food, prepState: next, prepBase: base, per: { ...base.per }, prepEstimated: false }
+  if (next === base.state) return { ...food, prepState: next, prepBase: base, per: { ...base.per }, prepEstimated: false, ...(base.facts ? { facts: base.facts } : {}) }
   // Une base inconnue ne permet aucune conversion. Le choix reste explicite.
   if (!yieldRatio || base.state === 'unspecified' || next === 'unspecified') return { ...food, prepState: state }
   const ratio = base.state === 'raw' ? 1 / yieldRatio : yieldRatio
-  return { ...food, prepState: next, prepBase: base, per: Object.fromEntries(Object.entries(base.per).map(([k, v]) => [k, v * ratio])), prepEstimated: true }
+  return { ...food, prepState: next, prepBase: base, per: Object.fromEntries(Object.entries(base.per).map(([k, v]) => [k, v * ratio])), ...(base.facts ? { facts: scaleFacts(base.facts, ratio) } : {}), prepEstimated: true }
 }
 export function normalizeFoodPrep(food, source) {
   if (!food || typeof food !== 'object') return food

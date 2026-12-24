@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createInitialState } from '../data/mockData.js'
+import { createDemoState as createInitialState } from '../data/mockData.js'
 import {
   GOALS, KCAL_PER_KG_WEEK, activeCalories, buildInsights, calorieFloor, clampWater, computeBMR, computeBudget, estimatedDailyBudget,
   fitnessScore, foodStreakInfo, goalAdjustment, isLowBudget, kcalToWeekly, macroTargets, paceLabel, waterGoal, weekSeries, weeklyToKcal,

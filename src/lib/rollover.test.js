@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createInitialState } from '../data/mockData.js'
+import { createDemoState as createInitialState } from '../data/mockData.js'
 import { dayBalance, dayHealth, hourlyStepWeights, hashSeed, todayBundle } from './healthSeed.js'
 import { migrateState, mergeDefensive } from './migrate.js'
 import { rolloverState, simulateNextDay } from './rollover.js'

@@ -38,7 +38,7 @@ export default function HealthDashboard() {
   const b = computeBudget(state)
   const m = macroTargets(state.profile)
   const t = sumFoods(state.meals)
-  const over = b.remaining < 0
+  const over = !!b.bmr && b.remaining < 0
   const sl = sleepSummary(state.sleep)
   const hr = state.vitals.hrSeries24h
   const stepsPct = Math.min(100, Math.round((state.activity.steps / state.activity.stepsGoal) * 100))
@@ -60,7 +60,7 @@ export default function HealthDashboard() {
       <GlassCard className="p-4">
         <div className="flex items-center gap-4">
           <Ring size={74} stroke={8} value={score / 100} from={score >= 50 ? 'var(--c-good)' : 'var(--c-warn)'} to={score >= 50 ? 'var(--c-ev)' : 'var(--c-bad)'}>
-            <span className="big-num text-[26px] t1">{score}</span>
+            <span className="big-num text-[26px] t1">{state.demoMode || state.weights.length || state.meals.length ? score : '—'}</span>
           </Ring>
           <div className="min-w-0 flex-1">
             <div className="flex items-center justify-between gap-2">
@@ -82,7 +82,7 @@ export default function HealthDashboard() {
           <span className="badge absolute right-9 top-3" style={{ '--bc': 'var(--c-warm)' }} title="Série alimentaire"><Flame size={11} aria-hidden />{streak.current} j</span>
           <p className="flex items-center gap-1.5 text-[13px] font-semibold t2"><Flame size={16} style={{ color: 'var(--c-good)' }} aria-hidden />Calories & Macros</p>
           <div className="mt-1 flex items-end justify-between gap-3">
-            <p className="big-num text-[38px]" style={{ color: over ? 'var(--c-bad)' : 'var(--text)' }}>{fmt(b.remaining)}<span className="text-[14px] font-semibold tracking-normal t3"> kcal {over ? 'en trop' : 'restantes'}</span></p>
+            <p className="big-num text-[38px]" style={{ color: over ? 'var(--c-bad)' : 'var(--text)' }}>{b.bmr ? fmt(b.remaining) : '—'}<span className="text-[14px] font-semibold tracking-normal t3"> kcal {!b.bmr ? 'profil à compléter' : over ? 'en trop' : 'restantes'}</span></p>
             <p className="flex-none pb-1 text-[12.5px] t3">{fmt(b.eaten)} / {fmt(b.target)}</p>
           </div>
           <div className="mb-3 mt-2.5"><Meter value={b.eaten} max={b.target} color={over ? 'var(--c-bad)' : 'var(--c-good)'} over={over} /></div>
@@ -105,12 +105,12 @@ export default function HealthDashboard() {
           <Meter value={state.activity.steps} max={state.activity.stepsGoal} color="var(--c-good)" />
         </GlassCard>
 
-        <Widget icon={MoonStar} color="var(--c-sleep)" label="Sommeil" value={fmtDuration(sl.asleep)} sub={`Score ${state.sleep.score} / 100`} onClick={go('sleep')}>
+        <Widget icon={MoonStar} color="var(--c-sleep)" label="Sommeil" value={sl.asleep ? fmtDuration(sl.asleep) : '—'} sub={state.sleep.score != null ? `Score ${state.sleep.score} / 100` : 'Aucune mesure'} onClick={go('sleep')}>
           <Meter value={state.sleep.score} max={100} color="var(--c-sleep)" />
         </Widget>
 
-        <Widget icon={HeartPulse} color="var(--c-bad)" label="FC repos" value={state.vitals.restingHr} unit="bpm" sub={`Min ${Math.min(...hr)} · Max ${Math.max(...hr)}`} onClick={go('heart')}>
-          <Sparkline data={hr} height={22} />
+        <Widget icon={HeartPulse} color="var(--c-bad)" label="FC repos" value={state.vitals.restingHr ?? '—'} unit={hr.length ? 'bpm' : ''} sub={hr.length ? `Min ${Math.min(...hr)} · Max ${Math.max(...hr)}` : 'Aucune mesure'} onClick={go('heart')}>
+          {hr.length > 1 && <Sparkline data={hr} height={22} />}
         </Widget>
 
         {/* Hydratation : action rapide, aucune navigation */}
@@ -139,12 +139,12 @@ export default function HealthDashboard() {
           <p className="flex items-center gap-1.5 text-[13px] font-semibold t2"><Scale size={16} style={{ color: 'var(--c-protein)' }} aria-hidden />Poids & Balance</p>
           <div className="mt-1 flex items-end justify-between gap-4">
             <div>
-              <p className="text-[26px] font-bold leading-none t1">{fmt(last.weightKg, 1)}<span className="text-[14px] font-semibold t3"> kg</span></p>
-              <p className="mt-1.5 flex items-center gap-1 text-[13px] font-bold" style={{ color: good ? 'var(--c-good)' : 'var(--c-bad)' }}>
+              <p className="text-[26px] font-bold leading-none t1">{last ? fmt(last.weightKg, 1) : '—'}<span className="text-[14px] font-semibold t3"> kg</span></p>
+              {last && <p className="mt-1.5 flex items-center gap-1 text-[13px] font-bold" style={{ color: good ? 'var(--c-good)' : 'var(--c-bad)' }}>
                 {delta <= 0 ? <TrendingDown size={15} aria-hidden /> : <TrendingUp size={15} aria-hidden />}{delta > 0 ? '+' : delta < 0 ? '−' : ''}{fmt(Math.abs(delta), 1)} kg <span className="font-semibold t3">· 7 j</span>
-              </p>
+              </p>}
             </div>
-            <div className="w-[120px] flex-none pb-1"><Sparkline data={w30.length > 1 ? w30 : [1, 1]} color="var(--accent)" height={36} /></div>
+            <div className="w-[120px] flex-none pb-1">{w30.length > 1 && <Sparkline data={w30} color="var(--accent)" height={36} />}</div>
           </div>
         </GlassCard>
       </div>

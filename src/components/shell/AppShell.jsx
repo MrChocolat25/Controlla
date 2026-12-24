@@ -12,6 +12,7 @@ import ModalHost, { prefetchModals } from './ModalHost.jsx'
 import RestEngine from './RestEngine.jsx'
 import HealthTab from '../tabs/HealthTab.jsx'
 import TabSkeleton from './TabSkeleton.jsx'
+import OnboardingSheet from '../modals/OnboardingSheet.jsx'
 
 // Onglets secondaires chargés à la demande (Santé et la coque restent dans le paquet initial)
 const loaders = {
@@ -122,6 +123,7 @@ export default function AppShell() {
       <FloatingTabBar tabs={TABS} value={tab} onChange={(t) => (t === tab && t === 'health' ? setHealthPage(null) : setTab(t))} scrolled={scrolled} />
       <RestEngine />
       <ModalHost />
+      {!state.onboardingDone && <OnboardingSheet />}
       <ToastHost />
 
       {framed && (

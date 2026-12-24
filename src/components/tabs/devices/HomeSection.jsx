@@ -1,4 +1,5 @@
-import { Briefcase, BedDouble, Lightbulb, Moon, MonitorSmartphone, Power, Sofa, Sunset, UtensilsCrossed } from 'lucide-react'
+import { useState } from 'react'
+import { Plus, Briefcase, BedDouble, Lightbulb, Moon, MonitorSmartphone, Power, Sofa, Sunset, UtensilsCrossed } from 'lucide-react'
 import GlassSlider from '../../glass/GlassSlider.jsx'
 import { useControlla } from '../../../context/ControllaContext.jsx'
 import { useUI } from '../../../context/UIContext.jsx'
@@ -32,9 +33,10 @@ export default function HomeSection() {
   const { state, actions } = useControlla()
   const { toast } = useUI()
   const { lights, activeRoutine } = state.devices
+  const [room, setRoom] = useState('')
   return (
     <div>
-      <p className="cap mb-2">Routines Alexa</p>
+      {state.demoMode === true && <><p className="cap mb-2">Routines Alexa</p>
       <div className="no-scrollbar -mx-4 mb-4 flex gap-2.5 overflow-x-auto px-4 pb-1">
         {ROUTINES.map((r) => {
           const Icon = ROUTINE_ICONS[r.icon]
@@ -48,8 +50,14 @@ export default function HomeSection() {
           )
         })}
       </div>
+      </>}
       <p className="cap mb-2">Lumières</p>
+      {!lights.length && <p className="mb-3 text-sm t2">Aucune pièce configurée. Ajoute une pièce locale pour la préparer.</p>}
       <div className="grid grid-cols-2 gap-3">{lights.map((l) => <LightTile key={l.entity_id} l={l} />)}</div>
+      <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (room.trim()) { actions.addRoom(room); setRoom(''); toast('Pièce ajoutée localement') } }}>
+        <input className="field min-w-0 flex-1" aria-label="Nom de la pièce" placeholder="Nom de la pièce" value={room} onChange={(e) => setRoom(e.target.value)} />
+        <button className="icon-btn" type="submit" disabled={!room.trim()} aria-label="Ajouter une pièce"><Plus size={19} /></button>
+      </form>
     </div>
   )
 }

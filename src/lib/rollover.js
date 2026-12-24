@@ -32,6 +32,18 @@ export function rolloverState(state, today, { variant, hour = 12 } = {}) {
   const last = state.lastActiveDate
   if (typeof last !== 'string') return { ...state, lastActiveDate: today }
   if (last >= today) return state
+  if (state.demoMode !== true) {
+    const history = { ...state.history }
+    const values = { steps: state.activity.steps, sleepMin: sleepSummary(state.sleep).asleep, sleepScore: state.sleep.score, restingHr: state.vitals.restingHr }
+    for (const [key, value] of Object.entries(values)) {
+      if (value != null && value > 0) history[key] = upsertDated(history[key], last, value)
+    }
+    const foodHistory = state.meals.length ? [...new Set([...state.foodHistory, last])].sort() : state.foodHistory
+    return { ...state, lastActiveDate: today, history, foodHistory, meals: [], water: 0,
+      activity: { ...state.activity, steps: 0, activeKcal: 0 },
+      sleep: { date: today, score: null, stages: { deep: 0, light: 0, rem: 0, awake: 0 }, source: null },
+      vitals: { restingHr: null, hrSeries24h: [], spo2: null } }
+  }
   const v = variant ?? state.dayVariant ?? 0
 
   const sl = sleepSummary(state.sleep)

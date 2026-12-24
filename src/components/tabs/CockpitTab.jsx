@@ -14,6 +14,7 @@ import { euro } from './finance/RowShell.jsx'
 import { useNow } from '../../lib/hooks.js'
 import { fmt, nowMinutes, timeAgo, toMin } from '../../lib/format.js'
 import { clearOffCache, getOffCacheMetadata, getProductByBarcode } from '../../services/dataAdapter.js'
+import { BackupImport } from '../modals/OnboardingSheet.jsx'
 
 const ICONS = { watch: Watch, scale: Scale, barcode: ScanBarcode, home: House, car: Car, mail: Mail, calendar: Calendar, pin: MapPin }
 const STATUS = { connected: { label: 'Connecté', color: 'var(--c-good)' }, sandbox: { label: 'Sandbox', color: 'var(--c-warn)' }, offline: { label: 'Hors ligne', color: 'var(--text-3)' } }
@@ -37,6 +38,8 @@ export default function CockpitTab() {
   const now = useNow(30000)
   const [syncing, setSyncing] = useState(null)
   const [confirmReset, setConfirmReset] = useState(false)
+  const [confirmDemo, setConfirmDemo] = useState(false)
+  const [backup, setBackup] = useState(null)
   const [offActions, setOffActions] = useState(false)
   const [offMeta, setOffMeta] = useState(getOffCacheMetadata)
   useEffect(() => {
@@ -165,6 +168,8 @@ export default function CockpitTab() {
       <GlassCard className="p-5">
         <SectionHeader title="Outils Sandbox" icon={FlaskConical} color="var(--c-warn)" />
         <div className="flex flex-col gap-2.5">
+          <GlassButton icon={FlaskConical} onClick={() => setConfirmDemo(true)}>Charger les données de démo</GlassButton>
+          <BackupImport onBackup={setBackup} onError={toast} />
           <GlassButton icon={Zap} onClick={() => { actions.simulateActiveDay(); toast('Journée active simulée : +450 kcal · +4 200 pas') }}>Simuler journée active (+450 kcal / +4 200 pas)</GlassButton>
           <GlassButton variant="ghost" size="sm" icon={SkipForward} onClick={() => { actions.simulateNextDay(); toast('Jour suivant simulé : historiques et série mis à jour') }}>Simuler le jour suivant</GlassButton>
           <GlassButton icon={Download} onClick={() => openModal('export')}>Exporter l'état (JSON)</GlassButton>
@@ -175,6 +180,10 @@ export default function CockpitTab() {
 
       <GlassDialog open={confirmReset} danger title="Réinitialiser le Sandbox ?" message="Toutes les données fictives (repas, pesées, tâches, appareils…) reviendront à leur état initial. Tes réglages d'apparence sont conservés." confirmLabel="Réinitialiser"
         onCancel={() => setConfirmReset(false)} onConfirm={() => { actions.resetSandbox(); setConfirmReset(false); toast('Sandbox réinitialisé') }} />
+      <GlassDialog open={confirmDemo} danger title="Charger la démonstration ?" message="Les données actuelles seront remplacées. Exporte une sauvegarde si tu souhaites les conserver." confirmLabel="Charger la démo"
+        onCancel={() => setConfirmDemo(false)} onConfirm={() => { actions.loadDemo(); setConfirmDemo(false); toast('Données de démonstration chargées') }} />
+      <GlassDialog open={!!backup} danger title="Importer la sauvegarde ?" message="Les données actuelles seront remplacées par cette sauvegarde." confirmLabel="Importer"
+        onCancel={() => setBackup(null)} onConfirm={() => { if (actions.importBackup(backup)) toast('Sauvegarde importée'); else toast('Sauvegarde invalide'); setBackup(null) }} />
     </div>
   )
 }

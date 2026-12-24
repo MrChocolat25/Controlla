@@ -32,14 +32,16 @@ export default function WeightTrends() {
       // Le dernier point est la balance live du jour : mangé − (BMR + actives)
       return rows.map((r, i) => ({ label: fmtShortDate(r.date), value: i === rows.length - 1 ? b.eaten - (b.bmr + b.active) : r.balanceKcal }))
     }
-    return state.weights.filter((w) => w.date >= cutoff).map((w) => ({ label: fmtShortDate(w.date), value: metric === 'weight' ? w.weightKg : w.bodyFatPct }))
+    return state.weights.filter((w) => w.date >= cutoff && (metric !== 'fat' || Number.isFinite(w.bodyFatPct))).map((w) => ({ label: fmtShortDate(w.date), value: metric === 'weight' ? w.weightKg : w.bodyFatPct }))
   }, [state.weights, state.balanceSeries, metric, period, b.eaten, b.bmr, b.active])
 
   const last = state.weights[state.weights.length - 1]
+  if (!last) return <GlassCard className="p-5"><SectionHeader title="Poids & Tendances" icon={Scale} color="var(--c-protein)" />
+    <p className="my-3 text-sm t2">Aucune pesée enregistrée.</p><GlassButton variant="primary" icon={Plus} onClick={() => openModal('weight')}>Ajouter une pesée</GlassButton></GlassCard>
   const ref = [...state.weights].reverse().find((w) => w.date <= addDays(todayISO(), -7)) || state.weights[0]
   const delta = Math.round((last.weightKg - ref.weightKg) * 10) / 10
   const good = state.profile.goalType === 'bulk' ? delta >= 0 : state.profile.goalType === 'cut' ? delta <= 0 : Math.abs(delta) < 0.6
-  const shown = data[scrub ?? data.length - 1]
+  const shown = data[scrub ?? data.length - 1] || data[data.length - 1]
 
   return (
     <GlassCard className="p-5">
@@ -63,8 +65,8 @@ export default function WeightTrends() {
       </div>
 
       <div className="mt-4 flex items-baseline justify-between" aria-live="polite">
-        <p className="text-[20px] font-bold t1">{fmt(shown.value, meta.decimals)} <span className="text-[13px] font-semibold t3">{meta.unit}</span></p>
-        <p className="text-[12.5px] font-semibold t3">{shown.label}{metric === 'balance' && scrub == null ? ' · aujourd\u2019hui' : ''}</p>
+        <p className="text-[20px] font-bold t1">{shown ? fmt(shown.value, meta.decimals) : '—'} <span className="text-[13px] font-semibold t3">{meta.unit}</span></p>
+        <p className="text-[12.5px] font-semibold t3">{shown?.label || 'Aucune mesure'}{metric === 'balance' && scrub == null ? ' · aujourd\u2019hui' : ''}</p>
       </div>
       <TrendChart data={data} color={meta.color} decimals={meta.decimals} onScrub={setScrub} />
       <p className="mt-2 text-[12.5px] t3">{metric === 'balance' ? 'Balance = mangé − dépensé (négatif = déficit).' : `BMR recalculé : ${fmt(b.bmr)} kcal/j pour ${fmt(state.profile.weightKg, 1)} kg.`}</p>

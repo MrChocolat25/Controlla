@@ -67,7 +67,7 @@ export default function GlassSheet({ open, onClose, title, subtitle, headerConte
             </button>
           </div>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4 no-scrollbar">{children}</div>
+        <div data-sheet-scroll className="min-h-0 flex-1 overflow-y-auto px-5 pb-4 no-scrollbar">{children}</div>
         {footer && <div className="px-5 pt-2" style={{ paddingBottom: 'calc(var(--safe-bottom) + 14px)' }}>{footer}</div>}
         {!footer && <div style={{ height: 'calc(var(--safe-bottom) + 6px)' }} />}
       </div>

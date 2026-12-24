@@ -2,14 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { Camera, ImageOff, Loader2, Search, X } from 'lucide-react'
 import GlassButton from '../glass/GlassButton.jsx'
 import GlassSegmentedControl from '../glass/GlassSegmentedControl.jsx'
-import GlassSlider from '../glass/GlassSlider.jsx'
 import NutriScore from '../ui/NutriScore.jsx'
 import { OFF_PRODUCTS } from '../../data/mockData.js'
 import { getProductByBarcode, searchProductsByText } from '../../services/dataAdapter.js'
 import { fmt } from '../../lib/format.js'
-import PrepControl from '../health/PrepControl.jsx'
+import { FoodDetail } from '../health/FoodSearch.jsx'
 import { foodFromProduct } from '../../lib/health.js'
-import { withPrep } from '../../lib/foodPrep.js'
+import { foodKey } from '../../lib/foodUsage.js'
+import { useControlla } from '../../context/ControllaContext.jsx'
 
 function ProductImage({ product, offline }) {
   const [failed, setFailed] = useState(false)
@@ -63,13 +63,12 @@ function CameraReader({ onCode, onStop }) {
 }
 
 export default function OffPicker({ offline, open = true, onAdd, onAddFood, onManual, scanOnly = false, children, addLabel = 'Ajouter au journal' }) {
+  const { state } = useControlla()
   const [mode, setMode] = useState('scan')
   const [camera, setCamera] = useState(false)
   const [code, setCode] = useState('')
   const [query, setQuery] = useState('')
   const [product, setProduct] = useState(null)
-  const [grams, setGrams] = useState(100)
-  const [prepared, setPrepared] = useState(null)
   const [results, setResults] = useState(null)
   const [message, setMessage] = useState('')
   const [source, setSource] = useState('')
@@ -99,15 +98,14 @@ export default function OffPicker({ offline, open = true, onAdd, onAddFood, onMa
         if (ctrl.signal.aborted) return
         setSource(result.source || ''); setMessage(result.error || '')
         if (kind === 'scan') {
-          if (result.product) { setProduct(result.product); setGrams(result.product.serving_quantity) }
+          if (result.product) { setProduct(result.product) }
         } else setResults(result.products)
       } catch (e) {
         if (e.name !== 'AbortError') setMessage('Recherche impossible. Réessaie.')
       } finally { if (!ctrl.signal.aborted) setBusy(false) }
     }, kind === 'text' ? 450 : 0)
   }
-  useEffect(() => { setPrepared(product ? foodFromProduct(product, 100, '') : null) }, [product])
-  const select = (p) => { setProduct(p); setGrams(p.serving_quantity); setMessage('') }
+  const select = (p) => { setProduct(p); setMessage('') }
   const n = product?.nutriments
   return <div className="flex min-w-0 flex-col gap-3">
     {!scanOnly && <GlassSegmentedControl ariaLabel="Recherche Open Food Facts" value={mode} onChange={changeMode} options={[{ value: 'scan', label: 'Scanner' }, { value: 'text', label: 'Recherche' }]} />}
@@ -147,24 +145,12 @@ export default function OffPicker({ offline, open = true, onAdd, onAddFood, onMa
           {p.nutriscore_grade && <NutriScore grade={p.nutriscore_grade} small />}
         </button>
       </li>)}</ul>}
-      {product && <div className="flex flex-col gap-3 rounded-2xl p-3" style={{ background: 'var(--inset)' }}>
-        {results && <button type="button" className="chip self-start" onClick={() => setProduct(null)}>Retour aux résultats</button>}
-        <p className="text-sm font-semibold t2">Produit trouvé</p>
-        <div className="flex items-center gap-3"><ProductImage product={product} offline={offline} /><div className="min-w-0"><b className="block t1">{product.product_name}</b><p className="text-xs t2">{[product.brands, product.quantity, product.code].filter(Boolean).join(' · ')}</p></div></div>
-        <div className="flex flex-wrap gap-2">
-          {product.nutriscore_grade && <NutriScore grade={product.nutriscore_grade} />}
-          {product.nova_group && <span className="badge">NOVA {product.nova_group}</span>}
-        </div>
-        {(product.incomplete || product.inconsistent || product.estimated) && <p className="text-sm t2">{product.estimated ? 'Kcal estimées. ' : ''}{product.incomplete || product.inconsistent ? 'Fiche incomplète ou incohérente. Vérifie les valeurs avant ajout.' : ''}</p>}
-        <p className="cap">Portion · {grams} g</p>
-        <GlassSlider label="Portion en grammes" min={10} max={Math.max(500, grams)} step={1} value={grams} onChange={setGrams} />
-        {product.has_serving && <button type="button" className="chip self-start" onClick={() => setGrams(product.serving_quantity)}>1 portion · {product.serving_quantity} g</button>}
-        {prepared && <PrepControl food={prepared} onChange={(v) => setPrepared((f) => withPrep(f, v))} />}
-        <div className="grid grid-cols-4 gap-1 text-center">{[['kcal', prepared?.per.kcal ?? n['energy-kcal_100g']], ['Prot.', prepared?.per.protein ?? n.proteins_100g], ['Gluc.', prepared?.per.carbs ?? n.carbohydrates_100g], ['Lip.', prepared?.per.fat ?? n.fat_100g]].map(([label, v]) => <div key={label} className="rounded-xl p-1" style={{ background: 'var(--card)' }}><b className="block t1">{fmt(v * grams / 100, 1)}</b><span className="text-xs t2">{label}</span></div>)}</div>
-        {children}
-        <GlassButton variant="primary" onClick={() => { if (onAddFood && prepared) onAddFood({ ...prepared, qty: grams }); else onAdd(product, grams); setProduct(null); setResults(null) }}>{addLabel}</GlassButton>
-        {onManual && <GlassButton onClick={() => onManual(product, grams, prepared)}>Pré-remplir en manuel</GlassButton>}
-      </div>}
+      {product && <FoodDetail food={foodFromProduct(product, product.serving_quantity, '')}
+        last={state.foodUsage.find((u) => u.key === foodKey({ code: product.code, name: product.product_name }))?.food} offline={offline} addLabel={addLabel}
+        onBack={() => setProduct(null)}
+        onAdd={(f) => { if (onAddFood) onAddFood(f); else onAdd(product, f.qty); setProduct(null); setResults(null) }}
+        onManual={onManual ? (f) => onManual(product, f.qty, f) : undefined} />}
+      {product && children}
     </div>
     <p className="text-xs t3">Données : Open Food Facts (ODbL)</p>
   </div>

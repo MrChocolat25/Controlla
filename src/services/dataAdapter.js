@@ -13,6 +13,7 @@ import { FOOD_KEYWORDS, OFF_PRODUCTS, ROOLE_TEST_TRIPS, buildCatalog, buildFinan
 import { uid } from '../lib/format.js'
 import { normalizeBarcode, normalizeProduct } from '../lib/openFoodFacts.js'
 import { detectPrepState, foldFood, withPrep } from '../lib/foodPrep.js'
+import { dedupeProducts, findBrand, findStore, matchScore, normalizeText, rankProducts, searchTokens } from '../lib/foodSearch.js'
 
 const delay = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -21,9 +22,9 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms))
 /** Liste des produits que le scanner simulé peut "détecter". */
 export const listScannableProducts = () => OFF_PRODUCTS
 
-const OFF_CACHE = 'controlla_off_cache_v1'
+const OFF_CACHE = 'controlla_off_cache_v2'
 const TTL = 30 * 24 * 60 * 60 * 1000
-const FIELDS = 'code,product_name,product_name_fr,brands,quantity,serving_size,serving_quantity,image_front_small_url,nutriments,nutriscore_grade,nova_group,categories'
+const FIELDS = 'code,product_name,product_name_fr,brands,brands_tags,stores,stores_tags,categories,categories_tags,quantity,serving_size,serving_quantity,serving_quantity_unit,image_front_small_url,nutriments,nutriscore_grade,nova_group,nutrient_levels,additives_n,additives_tags'
 const emptyCache = () => ({ products: [], lastSuccess: null, error: null })
 function readCache() {
   try {
@@ -53,6 +54,22 @@ function remember(products) {
 function failed(error) { writeCache({ ...readCache(), error }) }
 const offlineMessage = 'Mode hors ligne. Résultats locaux uniquement.'
 const notFound = 'Produit introuvable.'
+// OFF limite les recherches à 10 requêtes/minute/IP. Le cache évite de répéter les recherches.
+const searchTimes = []
+const searchCache = new Map()
+async function requestSearch(params, signal) {
+  const key = params.toString(), now = Date.now()
+  if (signal?.aborted) throw new DOMException('Recherche annulée', 'AbortError')
+  const cached = searchCache.get(key)
+  if (cached && now - cached.at < 5 * 60 * 1000) return cached.data
+  while (searchTimes.length && now - searchTimes[0] >= 60000) searchTimes.shift()
+  if (searchTimes.length >= 10) throw new Error('Limite de recherche Open Food Facts atteinte. Réessaie dans une minute.')
+  searchTimes.push(now)
+  const data = await requestOff(`https://world.openfoodfacts.org/cgi/search.pl?${key}`, signal)
+  if (searchCache.size >= 100) searchCache.delete(searchCache.keys().next().value)
+  searchCache.set(key, { data, at: now })
+  return data
+}
 function localProducts() {
   const entries = new Map(readCache().products.map((e) => [e.product.code, e.product]))
   for (const raw of OFF_PRODUCTS) if (!entries.has(raw.code)) entries.set(raw.code, normalizeProduct(raw))
@@ -100,15 +117,37 @@ export async function getProductByBarcode(value, { signal, offline = false } = {
 }
 export async function searchProductsByText(value, { signal, pageSize = 12, offline = false } = {}) {
   const query = String(value || '').trim().slice(0, 100)
-  if (query.length < 3) return { products: [], source: null, error: null }
+  const store = findStore(query)
+  const brand = findBrand(query)
+  if (query.length < 3 && !store) return { products: [], source: null, error: null }
   const size = Math.min(15, Math.max(10, Math.round(Number(pageSize) || 12)))
-  const local = () => localProducts().filter((p) => fold(`${p.product_name} ${p.brands}`).includes(fold(query))).slice(0, size)
+  const local = () => rankProducts(localProducts().map((p) => ({ ...p, name: p.product_name, brand: p.brand || p.brands })), query).slice(0, size)
   if (offline) return { products: local(), source: 'cache', error: offlineMessage }
-  const params = new URLSearchParams({ search_terms: query, search_simple: '1', action: 'process', json: '1', page_size: String(size), fields: FIELDS, lc: 'fr', sort_by: 'unique_scans_n' })
-  try {
-    const data = await requestOff(`https://world.openfoodfacts.org/cgi/search.pl?${params}`, signal)
+  const paramsFor = (terms, extra = {}) => new URLSearchParams({ search_terms: terms, search_simple: '1', action: 'process', json: '1', page_size: String(size), fields: FIELDS, lc: 'fr', cc: 'fr', sort_by: 'unique_scans_n', ...extra })
+  const fetchSearch = async (params) => {
+    const data = await requestSearch(params, signal)
     if (!Array.isArray(data?.products)) throw new Error('Réponse Open Food Facts invalide.')
-    const products = data.products.map(normalizeProduct).filter(Boolean).slice(0, size)
+    return data.products.map(normalizeProduct).filter(Boolean)
+  }
+  try {
+    const first = await fetchSearch(paramsFor(query))
+    const fullMatches = first.filter((p) => matchScore(p, query).all).length
+    let targeted = []
+    if (store || brand || fullMatches < 4) {
+      const tokens = searchTokens(query)
+      const tag = store?.tag || brand?.tag || tokens.at(-1)
+      const terms = store ? store.product : brand ? brand.product : tokens.slice(0, -1).join(' ')
+      if (tag) {
+        const tagValue = ({ superu: 'super-u', leclerc: 'e-leclerc' })[tag] || normalizeText(tag).replace(/ /g, '-')
+        // search.pl indexe brands_tags / stores_tags via les paramètres tagtype.
+        const attempts = await Promise.allSettled(['brands', 'stores'].map((field) => fetchSearch(paramsFor(terms, {
+          tagtype_0: field, tag_contains_0: 'contains', tag_0: tagValue,
+        }))))
+        if (signal?.aborted) throw new DOMException('Recherche annulée', 'AbortError')
+        targeted = attempts.flatMap((r) => r.status === 'fulfilled' ? r.value : [])
+      }
+    }
+    const products = rankProducts(dedupeProducts([...first, ...targeted, ...local()]), query).slice(0, size)
     remember(products)
     return { products, source: 'network', error: null }
   } catch (e) {

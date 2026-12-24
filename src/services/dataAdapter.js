@@ -11,6 +11,7 @@
  */
 import { FOOD_KEYWORDS, OFF_PRODUCTS, ROOLE_TEST_TRIPS, buildCatalog, buildFinance, buildRoole, buildSavedMeals, buildSport, buildStations } from '../data/mockData.js'
 import { uid } from '../lib/format.js'
+import { normalizeBarcode, normalizeProduct } from '../lib/openFoodFacts.js'
 
 const delay = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -19,15 +20,103 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms))
 /** Liste des produits que le scanner simulé peut "détecter". */
 export const listScannableProducts = () => OFF_PRODUCTS
 
-/**
- * Recherche d'un produit par code-barres.
- * TODO(API): GET https://world.openfoodfacts.org/api/v2/product/{code}.json
- *            -> renvoyer `response.product` (mêmes champs que mockData.OFF_PRODUCTS).
- */
-export async function lookupBarcode(code) {
-  await delay(650)
-  return OFF_PRODUCTS.find((p) => p.code === code) ?? null
+const OFF_CACHE = 'controlla_off_cache_v1'
+const TTL = 30 * 24 * 60 * 60 * 1000
+const FIELDS = 'code,product_name,product_name_fr,brands,quantity,serving_size,serving_quantity,image_front_small_url,nutriments,nutriscore_grade,nova_group'
+const emptyCache = () => ({ products: [], lastSuccess: null, error: null })
+function readCache() {
+  try {
+    const data = JSON.parse(localStorage.getItem(OFF_CACHE) || 'null')
+    if (!data || !Array.isArray(data.products)) return emptyCache()
+    return { ...emptyCache(), ...data, products: data.products.filter((e) => e?.product?.code && Date.now() - e.at < TTL).slice(-200) }
+  } catch { return emptyCache() }
 }
+function writeCache(data) {
+  try { localStorage.setItem(OFF_CACHE, JSON.stringify(data)) } catch { /* stockage indisponible */ }
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('controlla-off-cache'))
+}
+export function getOffCacheMetadata() {
+  const c = readCache()
+  return { count: c.products.length, lastSuccess: c.lastSuccess, error: c.error }
+}
+export function clearOffCache() { writeCache(emptyCache()) }
+function remember(products) {
+  const c = readCache()
+  const entries = new Map(c.products.map((e) => [e.product.code, e]))
+  for (const product of products) if (product.code) {
+    entries.delete(product.code)
+    entries.set(product.code, { product, at: Date.now() })
+  }
+  writeCache({ products: [...entries.values()].slice(-200), lastSuccess: new Date().toISOString(), error: null })
+}
+function failed(error) { writeCache({ ...readCache(), error }) }
+const offlineMessage = 'Mode hors ligne. Résultats locaux uniquement.'
+const notFound = 'Produit introuvable.'
+function localProducts() {
+  const entries = new Map(readCache().products.map((e) => [e.product.code, e.product]))
+  for (const raw of OFF_PRODUCTS) if (!entries.has(raw.code)) entries.set(raw.code, normalizeProduct(raw))
+  return [...entries.values()]
+}
+async function requestOff(url, signal) {
+  const controller = new AbortController()
+  let timedOut = false
+  const cancel = () => controller.abort()
+  if (signal?.aborted) cancel()
+  else signal?.addEventListener('abort', cancel, { once: true })
+  const timer = setTimeout(() => { timedOut = true; controller.abort() }, 8000)
+  try {
+    // User-Agent est interdit dans fetch navigateur. Un futur proxy pourrait identifier l'application.
+    const response = await fetch(url, { signal: controller.signal, credentials: 'omit', referrerPolicy: 'no-referrer' })
+    if (response.status === 404) return null
+    if (!response.ok) throw new Error('network')
+    return await response.json()
+  } catch (e) {
+    if (signal?.aborted) throw new DOMException('Recherche annulée', 'AbortError')
+    if (e instanceof SyntaxError) throw new Error('Réponse Open Food Facts invalide.')
+    throw new Error(timedOut ? 'Délai de réponse dépassé.' : 'Connexion à Open Food Facts impossible. Vérifie le réseau et réessaie.')
+  } finally {
+    clearTimeout(timer)
+    signal?.removeEventListener('abort', cancel)
+  }
+}
+export async function getProductByBarcode(value, { signal, offline = false } = {}) {
+  const code = normalizeBarcode(value)
+  if (!code) return { product: null, source: null, error: 'Saisis un code de 8, 12 ou 13 chiffres.' }
+  const local = () => localProducts().find((p) => p.code === code) || null
+  if (offline) return { product: local(), source: 'cache', error: offlineMessage }
+  try {
+    const data = await requestOff(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=${encodeURIComponent(FIELDS)}`, signal)
+    if (!data || data.status === 0) return { product: local(), source: 'cache', error: notFound }
+    if (data.status !== 1 || !data.product || typeof data.product !== 'object') throw new Error('Réponse Open Food Facts invalide.')
+    const product = normalizeProduct({ ...data.product, code })
+    remember([product])
+    return { product, source: 'network', error: null }
+  } catch (e) {
+    if (e.name === 'AbortError') throw e
+    failed(e.message)
+    return { product: local(), source: 'cache', error: e.message }
+  }
+}
+export async function searchProductsByText(value, { signal, pageSize = 12, offline = false } = {}) {
+  const query = String(value || '').trim().slice(0, 100)
+  if (query.length < 3) return { products: [], source: null, error: null }
+  const size = Math.min(15, Math.max(10, Math.round(Number(pageSize) || 12)))
+  const local = () => localProducts().filter((p) => fold(`${p.product_name} ${p.brands}`).includes(fold(query))).slice(0, size)
+  if (offline) return { products: local(), source: 'cache', error: offlineMessage }
+  const params = new URLSearchParams({ search_terms: query, search_simple: '1', action: 'process', json: '1', page_size: String(size), fields: FIELDS, lc: 'fr', sort_by: 'unique_scans_n' })
+  try {
+    const data = await requestOff(`https://world.openfoodfacts.org/cgi/search.pl?${params}`, signal)
+    if (!Array.isArray(data?.products)) throw new Error('Réponse Open Food Facts invalide.')
+    const products = data.products.map(normalizeProduct).filter(Boolean).slice(0, size)
+    remember(products)
+    return { products, source: 'network', error: null }
+  } catch (e) {
+    if (e.name === 'AbortError') throw e
+    failed(e.message)
+    return { products: local(), source: 'cache', error: e.message }
+  }
+}
+const fold = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 
 const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 const WORD_NUM = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, demi: 0.5 }

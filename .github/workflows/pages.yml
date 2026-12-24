@@ -1,4 +1,4 @@
-name: Publish Controlla
+name: Build Controlla preview
 
 on:
   push:
@@ -8,8 +8,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: controlla-pages
@@ -31,17 +29,8 @@ jobs:
       - run: pnpm test
       - run: pnpm build
         env:
-          FIGMA_PUBLIC_URL: /Controlla
-      - uses: actions/upload-pages-artifact@v3
+          FIGMA_PUBLIC_URL: /Controlla-preview
+      - uses: actions/upload-artifact@v4
         with:
+          name: controlla-preview
           path: dist
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Deploy
-        id: deployment
-        uses: actions/deploy-pages@v4

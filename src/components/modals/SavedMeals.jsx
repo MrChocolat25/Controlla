@@ -6,7 +6,8 @@ import { useControlla } from '../../context/ControllaContext.jsx'
 import { useUI } from '../../context/UIContext.jsx'
 import { MEALS } from '../../data/mockData.js'
 import { getFoodCatalog } from '../../services/dataAdapter.js'
-import { foodTotals, sumFoods } from '../../lib/health.js'
+import { foodFromProduct, foodTotals, sumFoods } from '../../lib/health.js'
+import OffPicker from './OffPicker.jsx'
 import { fmt, uid } from '../../lib/format.js'
 
 const MEAL_LABEL = Object.fromEntries(MEALS.map((m) => [m.id, m.label]))
@@ -84,8 +85,8 @@ function AdjustView({ saved, meal, done, back }) {
 }
 
 /* --------------------------- Création / édition --------------------------- */
-function EditView({ saved, back }) {
-  const { actions } = useControlla()
+function EditView({ saved, back, open }) {
+  const { state, actions } = useControlla()
   const { toast } = useUI()
   const catalog = useMemo(() => getFoodCatalog(), [])
   const [name, setName] = useState(saved?.name || '')
@@ -93,6 +94,7 @@ function EditView({ saved, back }) {
   const [list, setList] = useState(() => (saved?.ingredients || []).map((i) => ({ ...i })))
   const [q, setQ] = useState('')
   const [manual, setManual] = useState(false)
+  const [offSearch, setOffSearch] = useState(false)
   const [f, setF] = useState({ name: '', unit: 'g', qty: '100', kcal: '', p: '', c: '', l: '' })
   const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   const results = q.trim() ? catalog.filter((c) => norm(c.name).includes(norm(q.trim()))).slice(0, 6) : []
@@ -124,6 +126,10 @@ function EditView({ saved, back }) {
       {list.length > 0 && <Totals list={list} />}
 
       <div className="rounded-[22px] p-3.5" style={{ background: 'var(--inset)', boxShadow: 'inset 0 0 0 1px var(--sep)' }}>
+        <button type="button" className="chip mb-2" aria-expanded={offSearch} onClick={() => setOffSearch((v) => !v)}>{offSearch ? 'Fermer Open Food Facts' : 'Chercher sur Open Food Facts'}</button>
+        {offSearch && <div className="mb-3"><OffPicker open={open} offline={state.settings.offline} addLabel="Ajouter l’ingrédient"
+          onManual={() => setManual(true)}
+          onAdd={(p, grams) => { setList((l) => [...l, foodFromProduct(p, grams, category)]); setOffSearch(false) }} /></div>}
         <label className="relative block"><Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 t3" aria-hidden /><input className="field !pl-10" type="search" placeholder="Chercher dans le catalogue…" aria-label="Chercher un ingrédient" value={q} onChange={(e) => setQ(e.target.value)} /></label>
         {results.length > 0 && <div className="mt-2 flex flex-wrap gap-2">{results.map((c) => <button key={c.name} type="button" className="chip" onClick={() => addFromCatalog(c)}><Plus size={13} aria-hidden />{c.name}</button>)}</div>}
         {q.trim() && results.length === 0 && <p className="mt-2 text-[13px] t3">Aucun résultat : utilise la saisie manuelle.</p>}
@@ -147,14 +153,14 @@ function EditView({ saved, back }) {
 }
 
 /** Onglet "Mes repas" du Bottom Sheet : liste, ajustement des quantités, création / édition / duplication / suppression. */
-export default function SavedMealsTab({ meal, done }) {
+export default function SavedMealsTab({ meal, done, open }) {
   const { state, actions } = useControlla()
   const { toast } = useUI()
   const [view, setView] = useState({ name: 'list' })
   const list = () => setView({ name: 'list' })
 
   if (view.name === 'adjust') return <AdjustView saved={view.meal} meal={meal} done={done} back={list} />
-  if (view.name === 'edit') return <EditView saved={view.meal} back={list} />
+  if (view.name === 'edit') return <EditView saved={view.meal} back={list} open={open} />
 
   return (
     <div className="flex flex-col gap-3">

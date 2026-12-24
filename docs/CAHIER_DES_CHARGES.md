@@ -1,6 +1,6 @@
 # Controlla : cahier des charges et état d'avancement
 
-Version du document : état de l'application après la V1 Sport (clé de persistance `controlla_sandbox_v3`).
+Version du document : V4, avec Open Food Facts côté client (clé `controlla_sandbox_v4`).
 Périmètre : prototype interactif "Sandbox" mobile-first (iPhone 393 x 852 px), 100 % côté client, données fictives persistées dans le navigateur.
 
 ## Légende des statuts
@@ -58,7 +58,7 @@ React 19, Vite 8, Tailwind CSS v4 (utilitaires + classes de composants dans `src
 
 ### 2.3 Persistance
 
-- Clé principale : `controlla_sandbox_v3`. Lecture de repli sur `v2` puis `v1` (migration douce, ancien objectif converti automatiquement).
+- Clé principale : `controlla_sandbox_v4`. Lecture de repli sur `v3`, `v2` puis `v1` (migration douce, ancien objectif converti automatiquement).
 - **Fusion défensive** : la forme des valeurs par défaut fait foi ; un champ absent, d'un autre type ou obsolète est remplacé sans erreur. Les connecteurs sont fusionnés par identifiant. Les séries indispensables aux graphiques ne peuvent pas être vides. Un minuteur ou une séance en cours incohérents sont écartés.
 - **Remise à zéro quotidienne** : repas, eau, activité, séance Orga et agenda repartent à zéro à chaque nouveau jour ; la veille est ajoutée à l'historique de la série alimentaire si elle contenait au moins un repas.
 - Sauvegarde automatique à chaque changement d'état.
@@ -123,7 +123,7 @@ Chaque widget (sauf Eau) porte un chevron et ouvre une sous-page avec transition
 
 | Onglet | Contenu | Statut |
 |---|---|---|
-| Scanner | Viseur animé, détection simulée parmi 6 produits au format Open Food Facts, Nutri-Score A à E, groupe NOVA 1 à 4, curseur de portion en grammes, choix du repas | SIM (**API** Open Food Facts) |
+| Scanner | Caméra activée sur demande, saisie du code, recherche texte, fiche et portion ajustable | OK (Open Food Facts) |
 | Manuel | Nom, kcal (auto si vide), P / G / L, repas | OK |
 | IA texte | Phrase libre ("180g de riz cuit et 150g de poulet"), reconnaissance par mots-clés (28 aliments), liste modifiable avant ajout | SIM (**API** LLM / base nutritionnelle) |
 | Mes repas | Repas enregistrés (voir 3.5) | OK |
@@ -246,7 +246,7 @@ Statut (Allumé, Veille, Verrouillé), profil Silencieux / Équilibré / Perf, i
 | Vue 2 x 2 cliquable : Calories restantes (ouvre la page Calories), Voiture (km du mois et favoris), Tâches restantes, Prochain RDV | OK |
 | Bandeau Finances : alerte essai gratuit ou prochaine échéance, reste à prélever | OK |
 | Personnalisation : thème Clair / Sombre / Auto ; intensité du verre Subtil / Standard / Intense ; accent Bleu iOS, Émeraude, Indigo, Corail | OK |
-| **Connecteurs** : Amazfit GTS 2 Mini, Balance connectée, Open Food Facts, Home Assistant, Roole Premium / Balise RX, Bornes / Chargemap, Gmail, Calendrier ; statut Connecté / Sandbox / Hors ligne et dernière synchro, tap = synchro simulée | SIM |
+| **Connecteurs** | Open Food Facts indique la dernière connexion et le cache, avec actions de test et de vidage. Les autres connecteurs restent simulés. | OK / SIM |
 | Bascule "Simuler mode hors ligne" (bannière, badges "Cache", statuts forcés) | SIM |
 | Outils Sandbox : "Simuler journée active" (+450 kcal, +4 200 pas), "Exporter l'état (JSON)" (voir, copier, télécharger), "Réinitialiser le Sandbox" (confirmation ; garde les réglages d'apparence) | OK |
 
@@ -272,7 +272,7 @@ Statut (Allumé, Veille, Verrouillé), profil Silencieux / Équilibré / Perf, i
 | Domaine | Interface | Logique Sandbox | Données persistées | Branchement réel |
 |---|---|---|---|---|
 | Coque, thèmes, navigation | OK | OK | OK | sans objet |
-| Santé : calories, macros, repas | OK | OK | OK | API (Open Food Facts, IA) |
+| Santé : calories, macros, repas | OK | OK | OK | Open Food Facts OK côté client, IA simulée |
 | Santé : pas, sommeil, FC, poids | OK | OK | OK | API (montre, balance) |
 | Santé : sport V1 (source unique avec Orga) | OK | OK | OK | API (optionnel) |
 | Appareils : voiture (Roole, Chargemap) | OK | SIM | OK | API (à vérifier) |
@@ -289,10 +289,10 @@ Statut (Allumé, Veille, Verrouillé), profil Silencieux / Équilibré / Perf, i
 1. ~~Double système de séance~~ : résolu (V4). La séance Orga n'est plus qu'un reflet du Sport (`plannedWorkout` + `sport.active` / `sport.sessions`). La migration convertit une ancienne séance Orga validée en une seule séance Sport créditée.
 2. ~~Données de santé statiques~~ : résolu (V4). Sommeil, FC, SpO2, pas, calories et historiques sont générés de façon déterministe par date (`lib/healthSeed.js`), renouvelés chaque jour. Le changement de jour (`lib/rollover.js`, vérifié chaque minute et au retour sur l'onglet) archive la veille, comble les jours manqués et remet repas, eau et agenda à zéro. Le bouton discret « Simuler le jour suivant » du Cockpit permet de le tester.
 3. **Pas d'authentification ni de multi-appareil** : un seul profil, stocké dans le navigateur ; vider le cache efface tout (hors export JSON manuel).
-4. **Mode hors ligne** : purement visuel, il ne met pas d'actions en file d'attente.
+4. **Mode hors ligne** : Open Food Facts utilise le cache et le catalogue local sans requête réseau. Les autres connecteurs restent simulés et aucune action n'est mise en file d'attente.
 5. **Estimations simplifiées** : calories de séance (MET fixe), distance des pas (foulée moyenne), CO2 et économies voiture (coefficients fixes).
 6. **Records** : saisie manuelle uniquement (la détection automatique a été retirée en V1) ; supprimer une séance ne touche pas aux records.
-7. **Tests et accessibilité** : 92 tests unitaires Vitest (`pnpm test`) couvrent les calculs Santé, Sport, Finances et le changement de jour ; pas de test de bout en bout ni d'audit d'accessibilité outillé (contrastes estimés par calcul, zones tactiles et noms accessibles contrôlés dans l'aperçu). Corrigé en V4 : piège de focus et touche Échap dans les feuilles et dialogues, navigation aux flèches dans la barre d'onglets, contrastes semantiques relevés, zones tactiles de 44 px minimum (boutons, interrupteurs, segments), `prefers-reduced-motion`.
+7. **Tests et accessibilité** : 105 tests unitaires Vitest (`pnpm test`) couvrent les calculs Santé, Sport, Finances et le changement de jour ; pas de test de bout en bout ni d'audit d'accessibilité outillé (contrastes estimés par calcul, zones tactiles et noms accessibles contrôlés dans l'aperçu). Corrigé en V4 : piège de focus et touche Échap dans les feuilles et dialogues, navigation aux flèches dans la barre d'onglets, contrastes semantiques relevés, zones tactiles de 44 px minimum (boutons, interrupteurs, segments), `prefers-reduced-motion`.
 8. **Poids du paquet** : réduit en V4 de ~733 ko à ~494 ko (151 ko compressés) grâce au chargement à la demande des onglets Appareils, Finances, Orga, Cockpit, des sous-pages Santé et des feuilles modales (préchargés quand le navigateur est au repos). Le reste est surtout React DOM.
 9. **Dates relatives** : les séries de santé sont datées et recalculées au changement de jour ; l'historique alimentaire n'est pas inventé pour les jours d'absence (la série de jours consécutifs se rompt honnêtement).
 10. **Source Roole non confirmée** : ce que la balise RX permet réellement d'exporter reste à vérifier avant tout développement.
@@ -308,7 +308,7 @@ Statut (Allumé, Veille, Verrouillé), profil Silencieux / Équilibré / Perf, i
 - Faire une passe d'accessibilité (libellés, focus, contrastes mesurés).
 
 ### Moyen terme : premiers branchements, par ordre de valeur / facilité
-1. **Open Food Facts** (API publique, sans clé) : vraie recherche par code-barres et texte.
+1. **Open Food Facts** : recherche par code-barres et texte disponible côté client. Les autres sources restent à brancher.
 2. **Calendrier** (Google Agenda / CalDAV) et **Gmail** (lecture seule) : nécessite un petit backend pour l'authentification OAuth.
 3. **Home Assistant** (REST) : lumières et PC ; nécessite un accès réseau sécurisé.
 4. **Bornes** : fichier open data IRVE (data.gouv.fr), puis éventuellement Chargemap.
@@ -325,3 +325,9 @@ Statut (Allumé, Veille, Verrouillé), profil Silencieux / Équilibré / Perf, i
 - Quelle source prioritaire à brancher en premier (nutrition, agenda ou maison) ?
 - Faut-il un backend (comptes, synchronisation) ou rester 100 % local ?
 - Cible finale : site web mobile (PWA) ou application native ?
+
+## Open Food Facts
+
+La feuille Scanner / Ajouter et l’éditeur de repas proposent la recherche Open Food Facts (ODbL). La caméra utilise ZXing, chargé à la demande. Sur iPhone, la caméra nécessite une page HTTPS et l’autorisation de l’utilisateur. La recherche dépend du réseau et les fiches collaboratives peuvent être incomplètes ou incohérentes. Vérifier les valeurs avant ajout.
+
+Les requêtes transmettent uniquement le code-barres ou le texte saisi pour la recherche. Les données du journal et du profil restent locales. Le cache produit est limité à 200 entrées pendant 30 jours et peut être vidé depuis le Cockpit. Le mode hors ligne utilise ce cache et le catalogue Sandbox. La recherche texte se lance sur validation pour respecter les limites de l’API.

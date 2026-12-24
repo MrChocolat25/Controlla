@@ -1,111 +1,50 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Check, Loader2, ScanLine, Sparkles, X } from 'lucide-react'
+import { Loader2, Sparkles, X } from 'lucide-react'
 import GlassSheet from '../glass/GlassSheet.jsx'
 import GlassButton from '../glass/GlassButton.jsx'
 import GlassSegmentedControl from '../glass/GlassSegmentedControl.jsx'
-import GlassSlider from '../glass/GlassSlider.jsx'
 import SavedMealsTab from './SavedMeals.jsx'
-import NutriScore from '../ui/NutriScore.jsx'
+import OffPicker from './OffPicker.jsx'
 import { Field } from '../ui/bits.jsx'
 import { useControlla } from '../../context/ControllaContext.jsx'
 import { useUI } from '../../context/UIContext.jsx'
 import { MEALS } from '../../data/mockData.js'
-import { estimateMealFromText, listScannableProducts, lookupBarcode } from '../../services/dataAdapter.js'
+import { estimateMealFromText } from '../../services/dataAdapter.js'
 import { foodFromProduct, foodTotals, qtyLabel } from '../../lib/health.js'
 import { fmt } from '../../lib/format.js'
 
-const NOVA_COLORS = { 1: '#038141', 2: '#85bb2f', 3: '#ee8100', 4: '#e63e11' }
 const MEAL_LABEL = Object.fromEntries(MEALS.map((m) => [m.id, m.label]))
 
-function NovaBadge({ group }) {
-  return <span className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[12.5px] font-bold" style={{ background: 'rgb(var(--ink) / 0.07)' }} title="Groupe NOVA : niveau de transformation"><span className="flex h-[20px] w-[20px] items-center justify-center rounded-md text-[12px] font-extrabold text-white" style={{ background: NOVA_COLORS[group] }}>{group}</span><span className="t1">NOVA</span></span>
-}
-
 function MealPicker({ value, onChange }) {
-  return (
-    <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Repas cible">
-      {MEALS.map((m) => <button key={m.id} type="button" role="radio" aria-checked={value === m.id} className="chip" data-active={value === m.id} onClick={() => onChange(m.id)}>{m.label}</button>)}
-    </div>
-  )
+  return <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Repas cible">
+    {MEALS.map((m) => <button key={m.id} type="button" role="radio" aria-checked={value === m.id} className="chip" data-active={value === m.id} onClick={() => onChange(m.id)}>{m.label}</button>)}
+  </div>
 }
 
-/* ------------------------------ Onglet 1 : Scan ------------------------------ */
-function ScanTab({ meal, setMeal, done }) {
-  const { actions } = useControlla()
+function ScanTab({ meal, setMeal, done, open, onManual }) {
+  const { state, actions } = useControlla()
   const { toast } = useUI()
-  const products = listScannableProducts()
-  const [phase, setPhase] = useState('idle')
-  const [product, setProduct] = useState(null)
-  const [grams, setGrams] = useState(100)
-
-  const detect = async (code) => {
-    setPhase('scanning'); setProduct(null)
-    const p = await lookupBarcode(code)
-    setProduct(p); setGrams(p.serving_quantity); setPhase('found')
-  }
-  const randomScan = () => {
-    const pool = products.filter((p) => p.code !== product?.code)
-    detect(pool[Math.floor(Math.random() * pool.length)].code)
-  }
-  const n = product?.nutriments
-  const k = grams / 100
-  const add = () => {
-    const food = foodFromProduct(product, grams, meal)
+  const add = (p, grams) => {
+    const food = foodFromProduct(p, grams, meal)
     actions.addFoods([food], meal)
-    toast(`${product.product_name} ajouté · ${fmt(food.per.kcal * k)} kcal`)
+    toast(food.name + ' ajouté · ' + fmt(food.per.kcal * grams / 100) + ' kcal')
     done()
   }
-
-  return (
-    <div className="flex flex-col gap-4">
-      <div className="relative h-[190px] overflow-hidden rounded-[24px]" style={{ background: 'linear-gradient(160deg,#0b0f16,#1b2433)', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.14)' }} aria-label="Viseur du scanner">
-        {['left-4 top-4 border-l-[3px] border-t-[3px] rounded-tl-2xl', 'right-4 top-4 border-r-[3px] border-t-[3px] rounded-tr-2xl', 'left-4 bottom-4 border-l-[3px] border-b-[3px] rounded-bl-2xl', 'right-4 bottom-4 border-r-[3px] border-b-[3px] rounded-br-2xl'].map((c) => <span key={c} className={`absolute h-8 w-8 border-white/90 ${c}`} />)}
-        <div className="absolute inset-x-[18%] inset-y-[28%] opacity-70" style={{ background: 'repeating-linear-gradient(90deg,#fff 0 2px,transparent 2px 5px,#fff 5px 6px,transparent 6px 11px,#fff 11px 14px,transparent 14px 17px)' }} aria-hidden />
-        {phase !== 'found' && <span className="scan-line" />}
-        <div className="absolute inset-x-0 bottom-2 text-center text-[12.5px] font-semibold text-white/80">
-          {phase === 'idle' && 'Place le code-barres dans le cadre'}
-          {phase === 'scanning' && <span className="inline-flex items-center gap-1.5"><Loader2 size={14} className="spin" /> Détection…</span>}
-          {phase === 'found' && <span className="inline-flex items-center gap-1.5 text-[#5ee6a8]"><Check size={14} /> Code {product?.code} détecté</span>}
-        </div>
-      </div>
-
-      <GlassButton variant="primary" icon={ScanLine} onClick={randomScan} disabled={phase === 'scanning'}>Simuler un scan</GlassButton>
-      <div>
-        <p className="cap mb-2">Ou choisir un produit pré-enregistré</p>
-        <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5">
-          {products.map((p) => <button key={p.code} type="button" className="chip flex-none" data-active={product?.code === p.code} onClick={() => detect(p.code)}>{p.product_name}</button>)}
-        </div>
-      </div>
-
-      {product && (
-        <div className="fade-up flex flex-col gap-4 rounded-[22px] p-4" style={{ background: 'var(--inset)', boxShadow: 'inset 0 0 0 1px var(--sep)' }}>
-          <div>
-            <p className="text-[19px] font-bold t1">{product.product_name}</p>
-            <p className="text-[13px] t3">{product.brands} · {product.code}</p>
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-3"><NutriScore grade={product.nutriscore_grade.toUpperCase()} /><NovaBadge group={product.nova_group} /></div>
-          <div>
-            <div className="mb-1 flex items-baseline justify-between"><span className="cap">Portion</span><span className="text-[22px] font-bold t1">{grams} g</span></div>
-            <GlassSlider label="Portion en grammes" min={10} max={500} step={5} value={grams} onChange={setGrams} />
-          </div>
-          <div className="grid grid-cols-4 gap-2 text-center">
-            {[['kcal', n['energy-kcal_100g'] * k, 'var(--c-good)'], ['Prot.', n.proteins_100g * k, 'var(--c-protein)'], ['Gluc.', n.carbohydrates_100g * k, 'var(--c-carb)'], ['Lip.', n.fat_100g * k, 'var(--c-fat)']].map(([l, v, c]) => (
-              <div key={l} className="rounded-2xl py-2" style={{ background: `color-mix(in srgb, ${c} 14%, transparent)` }}><p className="text-[18px] font-bold t1">{fmt(v, l === 'kcal' ? 0 : 1)}</p><p className="text-[11.5px] font-semibold t2">{l === 'kcal' ? 'kcal' : `${l} (g)`}</p></div>
-            ))}
-          </div>
-          <MealPicker value={meal} onChange={setMeal} />
-          <GlassButton variant="primary" onClick={add}>Ajouter au {MEAL_LABEL[meal].toLowerCase()}</GlassButton>
-        </div>
-      )}
-    </div>
-  )
+  return <OffPicker open={open} offline={state.settings.offline} onAdd={add}
+    onManual={(p, grams) => onManual(foodFromProduct(p, grams, meal))}>
+    <MealPicker value={meal} onChange={setMeal} />
+  </OffPicker>
 }
-
 /* ------------------------------ Onglet 2 : Manuel ------------------------------ */
-function ManualTab({ meal, setMeal, done }) {
+function ManualTab({ meal, setMeal, done, initial }) {
   const { actions } = useControlla()
   const { toast } = useUI()
-  const [f, setF] = useState({ name: '', kcal: '', p: '', c: '', l: '' })
+  const [f, setF] = useState(() => initial ? {
+    name: initial.name, kcal: +(initial.per.kcal * initial.qty / 100).toFixed(1),
+    p: +(initial.per.protein * initial.qty / 100).toFixed(1),
+    c: +(initial.per.carbs * initial.qty / 100).toFixed(1),
+    l: +(initial.per.fat * initial.qty / 100).toFixed(1),
+  } : { name: '', kcal: '', p: '', c: '', l: '' })
   const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.value }))
   const num = (v) => Math.max(0, parseFloat(String(v).replace(',', '.')) || 0)
   const auto = Math.round(num(f.p) * 4 + num(f.c) * 4 + num(f.l) * 9)
@@ -192,16 +131,18 @@ function AITab({ meal, setMeal, done }) {
 export default function AddFoodSheet({ open, onClose, meal: initialMeal = 'lunch', tab: initialTab = 'scan' }) {
   const [tab, setTab] = useState(initialTab)
   const [meal, setMeal] = useState(initialMeal)
+  const [manualInitial, setManualInitial] = useState(null)
   useEffect(() => setMeal(initialMeal), [initialMeal])
+  const onManual = (food) => { setManualInitial(food); setTab('manual') }
   const props = { meal, setMeal, done: onClose }
   return (
     <GlassSheet open={open} onClose={onClose} title="Ajouter un aliment" subtitle={MEAL_LABEL[meal]}>
       <GlassSegmentedControl ariaLabel="Mode d'ajout" className="mb-4" value={tab} onChange={setTab}
         options={[{ value: 'scan', label: 'Scanner' }, { value: 'manual', label: 'Manuel' }, { value: 'ai', label: 'IA texte' }, { value: 'mine', label: 'Mes repas' }]} />
-      {tab === 'scan' && <ScanTab {...props} />}
-      {tab === 'manual' && <ManualTab {...props} />}
+      {tab === 'scan' && <ScanTab {...props} open={open} onManual={onManual} />}
+      {tab === 'manual' && <ManualTab {...props} initial={manualInitial} />}
       {tab === 'ai' && <AITab {...props} />}
-      {tab === 'mine' && <SavedMealsTab {...props} />}
+      {tab === 'mine' && <SavedMealsTab {...props} open={open} />}
     </GlassSheet>
   )
 }

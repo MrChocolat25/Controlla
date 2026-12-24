@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { MapPin, SkipForward, Wallet, CalendarClock, Calendar, CalendarDays, Car, Check, Download, Flame, ListChecks, Mail, Monitor, Moon, Palette, Plug, RotateCcw, ScanBarcode, Scale, Sun, WifiOff, Watch, Zap, House, Loader2, FlaskConical } from 'lucide-react'
 import GlassCard from '../glass/GlassCard.jsx'
 import GlassButton from '../glass/GlassButton.jsx'
@@ -13,6 +13,7 @@ import { financeSummary, nextDue, trialDaysLeft, trialTone } from '../../lib/fin
 import { euro } from './finance/RowShell.jsx'
 import { useNow } from '../../lib/hooks.js'
 import { fmt, nowMinutes, timeAgo, toMin } from '../../lib/format.js'
+import { clearOffCache, getOffCacheMetadata, getProductByBarcode } from '../../services/dataAdapter.js'
 
 const ICONS = { watch: Watch, scale: Scale, barcode: ScanBarcode, home: House, car: Car, mail: Mail, calendar: Calendar, pin: MapPin }
 const STATUS = { connected: { label: 'Connecté', color: 'var(--c-good)' }, sandbox: { label: 'Sandbox', color: 'var(--c-warn)' }, offline: { label: 'Hors ligne', color: 'var(--text-3)' } }
@@ -36,6 +37,13 @@ export default function CockpitTab() {
   const now = useNow(30000)
   const [syncing, setSyncing] = useState(null)
   const [confirmReset, setConfirmReset] = useState(false)
+  const [offActions, setOffActions] = useState(false)
+  const [offMeta, setOffMeta] = useState(getOffCacheMetadata)
+  useEffect(() => {
+    const update = () => setOffMeta(getOffCacheMetadata())
+    window.addEventListener('controlla-off-cache', update)
+    return () => window.removeEventListener('controlla-off-cache', update)
+  }, [])
   const { theme, glass, accent, offline } = state.settings
   const b = computeBudget(state)
   const favCount = state.favorites.length
@@ -55,6 +63,13 @@ export default function CockpitTab() {
     await actions.syncConnector(c.id)
     setSyncing(null)
     toast(`${c.name} synchronisé`)
+  }
+  const testOff = async () => {
+    setSyncing('off')
+    try {
+      const r = await getProductByBarcode('3017620422003')
+      toast(r.source === 'network' ? 'Connexion Open Food Facts réussie' : r.error || 'Connexion indisponible')
+    } finally { setSyncing(null) }
   }
 
   return (
@@ -110,6 +125,21 @@ export default function CockpitTab() {
         <ul className="flex flex-col">
           {state.connectors.map((c) => {
             const Icon = ICONS[c.icon] || Plug
+              if (c.id === 'off') {
+                const status = offline ? 'Cache hors ligne' : offMeta.error ? 'Erreur récente' : offMeta.lastSuccess ? 'Connecté' : 'À tester'
+                return <li key={c.id} className="border-b" style={{ borderColor: 'var(--sep)' }}>
+                  <button type="button" className="flex min-h-[60px] w-full items-center gap-3 py-2 text-left" aria-expanded={offActions} onClick={() => setOffActions(!offActions)}>
+                    <span className="flex h-10 w-10 flex-none items-center justify-center rounded-xl" style={{ background: 'var(--inset)' }}><Icon size={19} className="t1" aria-hidden /></span>
+                    <span className="min-w-0 flex-1"><b className="block t1">Open Food Facts</b><span className="text-xs t2">{offMeta.count} produits en cache · ODbL</span></span>
+                    <span className="text-xs font-semibold t2">{status}</span>
+                  </button>
+                  <p className="text-xs t3">Dernière requête réussie · {offMeta.lastSuccess ? new Date(offMeta.lastSuccess).toLocaleString('fr-FR') : 'Aucune'}</p>
+                  {offActions && <div className="flex flex-wrap gap-2 py-2">
+                    <GlassButton size="sm" disabled={offline || syncing === 'off'} onClick={testOff}>Tester la connexion</GlassButton>
+                    <GlassButton size="sm" onClick={() => { clearOffCache(); toast('Cache produits vidé') }}>Vider le cache produits</GlassButton>
+                  </div>}
+                </li>
+              }
             const st = STATUS[offline ? 'offline' : c.status]
             return (
               <li key={c.id} className="border-b last:border-b-0" style={{ borderColor: 'var(--sep)' }}>

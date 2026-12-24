@@ -1,0 +1,44 @@
+import { Car, ChevronsDownUp, ChevronsUpDown, House, Monitor } from 'lucide-react'
+import GlassAccordion from '../glass/GlassAccordion.jsx'
+import CarSection from './devices/CarSection.jsx'
+import HomeSection from './devices/HomeSection.jsx'
+import PcCard, { PC_STATES } from './devices/PcCard.jsx'
+import usePcMetrics from './devices/usePcMetrics.js'
+import { CacheBadge } from '../ui/bits.jsx'
+import { useControlla } from '../../context/ControllaContext.jsx'
+import { useUI } from '../../context/UIContext.jsx'
+import { fmt } from '../../lib/format.js'
+
+/** Onglet 2 — Appareils : 3 accordéons (Voiture, Maison, PC) avec badge d'état en direct. */
+export default function DevicesTab() {
+  const { state } = useControlla()
+  const { devicesOpen, setDevicesOpen } = useUI()
+  const pc = state.devices.pc
+  const m = usePcMetrics(pc)
+  const lightsOn = state.devices.lights.filter((l) => l.state === 'on').length
+  const allOpen = Object.values(devicesOpen).every(Boolean)
+  const toggle = (k) => setDevicesOpen((o) => ({ ...o, [k]: !o[k] }))
+  const st = PC_STATES[pc.state]
+
+  return (
+    <div className="flex flex-col gap-3.5">
+      <div className="flex items-center justify-between px-1">
+        <CacheBadge />
+        <button type="button" className="ml-auto flex min-h-[44px] items-center gap-1.5 text-[14px] font-bold" style={{ color: 'var(--accent)' }}
+          onClick={() => setDevicesOpen(allOpen ? { car: false, home: false, pc: false } : { car: true, home: true, pc: true })}>
+          {allOpen ? <ChevronsDownUp size={17} aria-hidden /> : <ChevronsUpDown size={17} aria-hidden />}{allOpen ? 'Tout replier' : 'Tout déplier'}
+        </button>
+      </div>
+
+      <GlassAccordion icon={Car} color="var(--c-ev)" title="Voiture" badge={`${fmt(state.roole.month.km, 0)} km ce mois`} open={devicesOpen.car} onToggle={() => toggle('car')}>
+        <CarSection />
+      </GlassAccordion>
+      <GlassAccordion icon={House} color="var(--c-warm)" title="Maison" badge={lightsOn ? `${lightsOn} lumière${lightsOn > 1 ? 's' : ''} ON` : 'Tout éteint'} badgeColor={lightsOn ? 'var(--c-warm)' : 'var(--text-3)'} open={devicesOpen.home} onToggle={() => toggle('home')}>
+        <HomeSection />
+      </GlassAccordion>
+      <GlassAccordion icon={Monitor} color="var(--c-protein)" title="PC fixe" badge={pc.state === 'sleep' ? 'Veille' : `${st.label} · ${m.cpu} % CPU`} badgeColor={st.color} open={devicesOpen.pc} onToggle={() => toggle('pc')}>
+        <PcCard m={m} />
+      </GlassAccordion>
+    </div>
+  )
+}

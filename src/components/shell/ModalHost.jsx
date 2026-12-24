@@ -1,0 +1,34 @@
+import { Suspense, lazy, useRef } from 'react'
+import { useUI } from '../../context/UIContext.jsx'
+
+// Feuilles modales chargées à la demande
+const loaders = {
+  addFood: () => import('../modals/AddFoodSheet.jsx'),
+  profile: () => import('../modals/ProfileSheet.jsx'),
+  weight: () => import('../modals/WeightSheet.jsx'),
+  export: () => import('../modals/ExportSheet.jsx'),
+  event: () => import('../modals/EventSheet.jsx'),
+  finance: () => import('../modals/FinanceSheet.jsx'),
+  program: () => import('../modals/ProgramSheet.jsx'),
+  finishWorkout: () => import('../modals/FinishWorkoutSheet.jsx'),
+  rest: () => import('../modals/RestSheet.jsx'),
+  record: () => import('../modals/RecordSheet.jsx'),
+}
+const MODALS = Object.fromEntries(Object.entries(loaders).map(([k, l]) => [k, lazy(l)]))
+/** Précharge toutes les feuilles (appelé quand le navigateur est au repos). */
+export const prefetchModals = () => Object.values(loaders).forEach((l) => l())
+
+/** Affiche la modale courante ; garde le dernier contenu monté pendant l'animation de fermeture. */
+export default function ModalHost() {
+  const { modal, closeModal } = useUI()
+  const last = useRef(null)
+  const seq = useRef(0)
+  if (modal && modal !== last.current) {
+    seq.current += 1
+    last.current = modal
+  }
+  const m = modal || last.current
+  if (!m) return null
+  const Comp = MODALS[m.name]
+  return <Suspense fallback={null}><Comp key={seq.current} open={!!modal} onClose={closeModal} {...m.props} /></Suspense>
+}

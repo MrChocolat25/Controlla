@@ -1,0 +1,10 @@
+{
+  "description": "Un tableau de bord personnel pour suivre santé, nutrition, sommeil, appareils connectés et organisation quotidienne, avec des données interactives réunies au même endroit.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

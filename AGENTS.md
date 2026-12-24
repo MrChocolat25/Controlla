@@ -43,3 +43,7 @@ Tailwind emits utility classes in `@layer utilities`, and CSS outside any cascad
 - Use double quotes for strings containing apostrophes (`"We're here to help"`), or escape them in single-quoted strings. An unescaped apostrophe in a single-quoted string breaks the build.
 - Ensure JSX tags are closed and braces are balanced.
 - Export components as default exports.
+
+## Publication
+
+When changes are ready, run the tests and build, commit the intended files, and push the working feature branch to origin. The owner has authorized these pushes. Never push directly to main or force-push. Preserve unrelated local files. Pushes to feat/open-food-facts trigger the GitHub Pages deployment.

@@ -19,6 +19,7 @@ export default function StepsPage() {
   const km = stepsToKm(steps, state.profile.heightCm)
   const hourly = hourlySteps(steps, now, hourlyStepWeights(state.lastActiveDate, state.dayVariant)).map((v, h) => ({ label: h % 6 === 0 ? `${h}h` : '', value: v, active: h <= now.getHours() }))
   const today = todayISO()
+  const importedHours = state.healthSync?.days?.[today]?.hourlySteps || []
   const week = [...(state.history.steps || []).filter((d) => d.date >= addDays(today, -6) && d.date < today && Number.isFinite(d.value)), ...(steps > 0 || state.healthSync?.days?.[today]?.steps === 0 ? [{ date: today, value: steps }] : [])].sort((a,b) => a.date.localeCompare(b.date))
   const reached = week.filter((d) => d.value >= stepsGoal).length
   const avg = Math.round(week.reduce((a, d) => a + d.value, 0) / Math.max(week.length, 1))
@@ -42,8 +43,8 @@ export default function StepsPage() {
 
       <GlassCard className="p-5">
         <h2 className="h-section mb-1">Répartition horaire</h2>
-        <p className="mb-3 text-[12.5px] t3">{state.demoMode ? 'Répartition horaire de démonstration' : 'Répartition horaire indisponible pour cet import.'}</p>
-        {state.demoMode && <BarChart data={hourly} color="var(--c-good)" height={140} format={(v) => `${fmt(v)}`} />}
+        <p className="mb-3 text-[12.5px] t3">{importedHours.length ? 'Mesures horaires importées' : state.demoMode ? 'Répartition horaire de démonstration' : 'Répartition horaire indisponible pour cet import.'}</p>
+        {importedHours.length > 0 ? <BarChart data={importedHours.map((h) => ({ label: h.hour + 'h', value: h.steps }))} color="var(--c-good)" height={140} format={(v) => fmt(v)} /> : state.demoMode && <BarChart data={hourly} color="var(--c-good)" height={140} format={(v) => `${fmt(v)}`} />}
       </GlassCard>
 
       <GlassCard className="p-5">

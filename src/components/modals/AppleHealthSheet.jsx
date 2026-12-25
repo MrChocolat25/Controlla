@@ -3,7 +3,7 @@ import { Copy, Upload } from 'lucide-react'
 import GlassSheet from '../glass/GlassSheet.jsx'
 import GlassButton from '../glass/GlassButton.jsx'
 import { useControlla } from '../../context/ControllaContext.jsx'
-import { parseHealthSnapshot } from '../../lib/healthImport.js'
+import { previewHealthImport, mergeHealthImport } from '../../lib/healthImport.js'
 import { HEALTH_EXAMPLE } from '../../services/healthSyncAdapter.js'
 
 export default function AppleHealthSheet({ open, onClose }) {
@@ -11,8 +11,8 @@ export default function AppleHealthSheet({ open, onClose }) {
   const [raw, setRaw] = useState(''), [notice, setNotice] = useState('')
   const preview = useMemo(() => {
     if (!raw.trim()) return null
-    try { return { data: parseHealthSnapshot(raw) } } catch (e) { return { error: e.message } }
-  }, [raw])
+    try { const data = previewHealthImport(raw); mergeHealthImport(state, data); return { data } } catch (e) { return { error: e.message } }
+  }, [raw, state])
   const read = async (e) => {
     const file = e.target.files?.[0]
     if (!file) return
@@ -23,7 +23,7 @@ export default function AppleHealthSheet({ open, onClose }) {
     try { await navigator.clipboard.writeText(HEALTH_EXAMPLE); setNotice('Modèle copié.') }
     catch { setRaw(HEALTH_EXAMPLE); setNotice('Modèle affiché dans le champ JSON.') }
   }
-  const fields = preview?.data ? Object.keys(preview.data).filter((k) => k !== 'date').join(', ') : ''
+  const summary = preview?.data?.summary
   return <GlassSheet open={open} onClose={onClose} title="Apple Watch SE 3 / Apple Santé" subtitle="Import local par fichier ou texte JSON"
     footer={<GlassButton variant="primary" className="w-full" disabled={!preview?.data} onClick={() => { actions.importHealth(preview.data); onClose() }}>Confirmer l’import</GlassButton>}>
     <div className="flex flex-col gap-3">
@@ -33,6 +33,8 @@ export default function AppleHealthSheet({ open, onClose }) {
           <option value="auto">Auto</option><option value="watch">Apple Watch</option><option value="manual">Estimation</option>
         </select>
       </label>
+      <p className="text-sm t2">Import manuel local. Les données restent disponibles pendant un nouvel import.</p>
+      {state.demoMode && <p className="text-sm t2">Mode démonstration actif. Pour repartir sans données fictives, réinitialise les données locales dans le Cockpit avant un import réel.</p>}
       <GlassButton icon={Copy} onClick={copy}>Copier le modèle JSON</GlassButton>
       <label className="flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-full text-sm font-semibold t2"><Upload size={17} />Choisir un fichier JSON
         <input type="file" className="sr-only" accept=".json,application/json" onChange={read} />
@@ -41,8 +43,8 @@ export default function AppleHealthSheet({ open, onClose }) {
         <textarea className="field mt-2 min-h-[120px] w-full font-mono text-sm" value={raw} onChange={(e) => setRaw(e.target.value)} />
       </label>
       <div role="status" aria-live="polite" className="inset p-3 text-sm t2">
-        {preview?.error || (preview?.data ? 'Aperçu · ' + preview.data.date + ' · ' + fields : 'Aucune donnée à importer.')}
-        {preview?.data && <pre className="mt-2 whitespace-pre-wrap break-words text-xs">{JSON.stringify(preview.data, null, 2)}</pre>}
+        {preview?.error || (preview?.data ? 'Aperçu · ' + summary.dates.length + ' jour(s) · ' + summary.workouts + ' séance(s) · ' + summary.fields.join(', ') : 'Aucune donnée à importer.')}
+        {preview?.data && <pre className="mt-2 whitespace-pre-wrap break-words text-xs">{JSON.stringify({ schemaVersion: 1, days: preview.data.days }, null, 2)}</pre>}
         {notice && <p>{notice}</p>}
       </div>
     </div>

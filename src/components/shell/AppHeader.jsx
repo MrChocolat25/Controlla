@@ -1,4 +1,4 @@
-import { ChevronLeft, Moon, Sun, FlaskConical, Flame } from 'lucide-react'
+import { ChevronLeft, Moon, Sun, FlaskConical, Flame, Watch } from 'lucide-react'
 import { TAB_META } from '../glass/FloatingTabBar.jsx'
 import { HEALTH_PAGES } from '../tabs/health/healthPages.js'
 import { fmtDay } from '../../lib/format.js'
@@ -40,9 +40,11 @@ export default function AppHeader({ tab, scrolled, resolvedTheme, onToggleTheme 
           </div>
           <div className="flex flex-none items-center gap-2">
             {tab === 'health' && streakBtn}
-            <span className="badge" style={{ '--bc': 'var(--c-warn)' }} title={state.demoMode ? "Données de démonstration" : "Données locales"}>
+            {tab === 'health' ? <button type="button" className="flex min-h-[44px] items-center gap-1 rounded-full px-2 text-[11px] font-semibold t2" aria-label="Ouvrir les données Apple Santé" onClick={() => openModal('appleHealth')}>
+              <Watch size={15} aria-hidden />{state.healthSync?.lastImport ? 'Import local · ' + new Date(state.healthSync.lastImport).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : 'Non synchro'}
+            </button> : <span className="badge" style={{ '--bc': 'var(--c-warn)' }} title={state.demoMode ? "Données de démonstration" : "Données locales"}>
               {state.demoMode ? <><FlaskConical size={12} aria-hidden /> Démo</> : "Local"}
-            </span>
+            </span>}
             {themeBtn}
           </div>
         </div>

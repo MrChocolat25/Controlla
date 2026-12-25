@@ -11,7 +11,7 @@ import * as api from '../services/dataAdapter.js'
 import { clamp, round1, todayISO, uid } from '../lib/format.js'
 import { activeEnergy, clampWater, computeBMR, foodStreakInfo } from '../lib/health.js'
 import { migrateState } from '../lib/migrate.js'
-import { mergeHealthSnapshot } from '../lib/healthImport.js'
+import { mergeHealthSnapshot, mergeHealthImport } from '../lib/healthImport.js'
 import { rolloverState, simulateNextDay } from '../lib/rollover.js'
 import { activeFromProgram, programFromSession, sessionKcal, setStats, templateFromActive } from '../lib/sport.js'
 import { monthKey } from '../lib/finance.js'
@@ -80,7 +80,7 @@ export function ControllaProvider({ children }) {
     const patchDevices = (key, patch) => up((s) => ({ ...s, devices: { ...s.devices, [key]: { ...s.devices[key], ...patch } } }))
 
     return {
-      importHealth: (snapshot) => up((s) => mergeHealthSnapshot(s, snapshot)),
+      importHealth: (snapshot) => up((s) => snapshot.days ? mergeHealthImport(s, snapshot) : mergeHealthSnapshot(s, snapshot)),
       setEnergySource: (source) => { if (['auto', 'watch', 'manual'].includes(source)) up((s) => ({ ...s, activeEnergySource: source })) },
       toggleSessionEnergy: (id, enabled) => up((s) => ({ ...s, sport: { ...s.sport, sessions: s.sport.sessions.map((x) => x.id === id ? { ...x, addToDailyEnergy: enabled } : x) } })),
       finishOnboarding: (profile = {}) => up((s) => ({ ...s, profile: { ...s.profile, ...profile }, onboardingDone: true })),

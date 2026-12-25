@@ -48,19 +48,33 @@ export function qtyLabel(f) {
   return `${fmt(f.qty, f.qty % 1 ? 1 : 0)} ${l}${f.qty > 1 ? 's' : ''}`
 }
 
-/** Calories actives du jour = montre + kcal des séances Sport du jour (historique). Aucun autre crédit. */
-export const activeCalories = (state) => (state.activity?.activeKcal || 0) + sportKcalToday(state.sport?.sessions)
+// Une mesure Apple Santé inclut déjà les entraînements de la journée.
+export function activeEnergy(state, today = todayISO()) {
+  const mode = ['auto', 'watch', 'manual'].includes(state.activeEnergySource) ? state.activeEnergySource : 'auto'
+  const sync = state.healthSync
+  const watch = sync?.days?.[today]?.activeKcal ?? (sync?.date === today ? sync.dailyActiveKcal : null)
+  const sessions = (state.sport?.sessions || []).filter((s) => s.date === today)
+  if (mode !== 'manual' && Number.isFinite(watch) && watch > 0) {
+    const extra = sessions.filter((s) => s.addToDailyEnergy === true).reduce((a,s) => a + (Number(s.kcal) || 0), 0)
+    return { kcal: watch + extra, watchKcal: watch, sportKcal: extra, source: 'Apple Watch' }
+  }
+  const sport = sessions.filter((s) => (s.addToDailyEnergy ?? s.credited) === true).reduce((a,s) => a + (Number(s.kcal) || 0), 0)
+  const legacy = mode !== 'manual' && !sync?.lastImport && (state.demoMode || !sync || !sync.date) ? (state.activity?.activeKcal || 0) : 0
+  return { kcal: sport + legacy, watchKcal: 0, sportKcal: sport, source: 'Estimation Controlla' }
+}
+export const activeCalories = (state) => activeEnergy(state).kcal
 
 /** Budget restant = (BMR + calories actives + ajustement objectif) − calories mangées */
 export function computeBudget(state) {
   const { profile, activity, meals } = state
   const bmr = computeBMR(profile)
   const adj = goalAdjustment(profile)
-  const sportKcal = sportKcalToday(state.sport?.sessions)
-  const active = (activity.activeKcal || 0) + sportKcal
+  const energy = activeEnergy(state)
+  const { sportKcal, watchKcal, source } = energy
+  const active = energy.kcal
   const eaten = Math.round(sumFoods(meals).kcal)
   const target = bmr + active + adj
-  return { bmr, adj, active, watchKcal: activity.activeKcal, sportKcal, eaten, target, remaining: target - eaten }
+  return { bmr, adj, active, watchKcal, source, sportKcal, eaten, target, remaining: target - eaten }
 }
 
 /** Cibles macros stables sur la journée (base BMR × 1,2 + ajustement), indépendantes des calories actives. */
@@ -84,8 +98,8 @@ export const isLowBudget = (profile) => profile.goalType !== 'maintain' && estim
 
 export function sleepSummary(sleep) {
   const { deep, light, rem, awake } = sleep.stages
-  const inBed = deep + light + rem + awake
-  const asleep = deep + light + rem
+  const asleep = Number.isFinite(sleep.totalMinutes) ? sleep.totalMinutes : deep + light + rem
+  const inBed = asleep + awake
   const pct = (m) => inBed > 0 ? (m / inBed) * 100 : 0
   return {
     asleep, inBed,

@@ -9,8 +9,9 @@ import { createContext, useContext, useEffect, useMemo, useState } from 'react'
 import { createDemoState, createInitialState, ROUTINES } from '../data/mockData.js'
 import * as api from '../services/dataAdapter.js'
 import { clamp, round1, todayISO, uid } from '../lib/format.js'
-import { clampWater, computeBMR, foodStreakInfo } from '../lib/health.js'
+import { activeEnergy, clampWater, computeBMR, foodStreakInfo } from '../lib/health.js'
 import { migrateState } from '../lib/migrate.js'
+import { mergeHealthSnapshot } from '../lib/healthImport.js'
 import { rolloverState, simulateNextDay } from '../lib/rollover.js'
 import { activeFromProgram, programFromSession, sessionKcal, setStats, templateFromActive } from '../lib/sport.js'
 import { monthKey } from '../lib/finance.js'
@@ -79,6 +80,9 @@ export function ControllaProvider({ children }) {
     const patchDevices = (key, patch) => up((s) => ({ ...s, devices: { ...s.devices, [key]: { ...s.devices[key], ...patch } } }))
 
     return {
+      importHealth: (snapshot) => up((s) => mergeHealthSnapshot(s, snapshot)),
+      setEnergySource: (source) => { if (['auto', 'watch', 'manual'].includes(source)) up((s) => ({ ...s, activeEnergySource: source })) },
+      toggleSessionEnergy: (id, enabled) => up((s) => ({ ...s, sport: { ...s.sport, sessions: s.sport.sessions.map((x) => x.id === id ? { ...x, addToDailyEnergy: enabled } : x) } })),
       finishOnboarding: (profile = {}) => up((s) => ({ ...s, profile: { ...s.profile, ...profile }, onboardingDone: true })),
       loadDemo: () => up((s) => ({ ...createDemoState(), settings: s.settings })),
       importBackup: (backup) => { const prepared = prepareBackup(backup); if (!prepared) return false; up(() => prepared); return true },
@@ -217,7 +221,7 @@ export function ControllaProvider({ children }) {
           const dur = durationMin || (a.type === 'run' ? runMin : 0) || null
           const kcal = sessionKcal({ type: a.type, weightKg: s.profile.weightKg, durationMin: dur || 0, distanceKm })
           const session = {
-            id: uid(), programId: a.programId, type: a.type, title: a.name, date: todayISO(), durationMin: dur, kcal, credited: !!(credit && kcal > 0),
+            id: uid(), programId: a.programId, type: a.type, title: a.name, date: todayISO(), durationMin: dur, kcal, credited: !!(credit && kcal > 0), addToDailyEnergy: !!(credit && kcal > 0 && activeEnergy(s).source === 'Apple Watch'),
             exercises, ...(a.type === 'run' ? { subtype: 'Course', distanceKm, durationSec: Math.round(runMin * 60), feeling: a.run.feeling } : null),
           }
           const programs = toTemplate && a.programId && a.type === 'strength'
@@ -290,7 +294,12 @@ export function ControllaProvider({ children }) {
         const r = await api.syncConnector(id)
         up((s) => ({ ...s, connectors: s.connectors.map((c) => (c.id === id ? { ...c, lastSync: r.syncedAt } : c)) }))
       },
-      simulateActiveDay: () => up((s) => ({ ...s, activity: { ...s.activity, activeKcal: s.activity.activeKcal + 450, steps: s.activity.steps + 4200 } })),
+      simulateActiveDay: () => up((s) => {
+        if (!s.demoMode) return s
+        const date = todayISO(), activeKcal = s.activity.activeKcal + 450
+        return { ...s, activity: { ...s.activity, activeKcal, steps: s.activity.steps + 4200 },
+          healthSync: { ...s.healthSync, date, dailyActiveKcal: activeKcal, days: { ...s.healthSync?.days, [date]: { ...s.healthSync?.days?.[date], date, activeKcal } } } }
+      }),
       simulateNextDay: () => up((s) => simulateNextDay(s, todayISO(), new Date().getHours())),
       resetSandbox: () => up((s) => ({ ...createInitialState(), settings: s.settings })),
     }

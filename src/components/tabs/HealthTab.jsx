@@ -26,7 +26,7 @@ export default function HealthTab() {
   const navigated = useRef(false)
   if (healthPage) navigated.current = true
   const Page = PAGES[healthPage]
-  if ((healthPage === 'sleep' && state.sleep.score == null) || (healthPage === 'heart' && state.vitals.restingHr == null)) {
+  if ((healthPage === 'sleep' && state.sleep.score == null && !state.sleep.totalMinutes && !Object.values(state.sleep.stages).some(Boolean))) {
     return <GlassCard className="p-5"><h2 className="h-section">{healthPage === 'sleep' ? 'Sommeil' : 'Fréquence cardiaque'}</h2>
       <p className="my-3 text-sm t2">Aucune mesure disponible. Les données apparaîtront lorsqu’une source les fournira.</p>
       <GlassButton onClick={() => setHealthPage(null)}>Retour à Santé</GlassButton></GlassCard>

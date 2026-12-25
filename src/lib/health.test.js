@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createDemoState as createInitialState } from '../data/mockData.js'
 import {
-  GOALS, KCAL_PER_KG_WEEK, activeCalories, buildInsights, calorieFloor, clampWater, computeBMR, computeBudget, estimatedDailyBudget,
+  GOALS, KCAL_PER_KG_WEEK, activeCalories, activeEnergy, buildInsights, calorieFloor, clampWater, computeBMR, computeBudget, estimatedDailyBudget,
   fitnessScore, foodStreakInfo, goalAdjustment, isLowBudget, kcalToWeekly, macroTargets, paceLabel, waterGoal, weekSeries, weeklyToKcal,
 } from './health.js'
 import { addDays, todayISO } from './format.js'
@@ -12,6 +12,7 @@ const food = (kcal) => ({ id: 'f', meal: 'lunch', name: 'x', qty: 1, unit: 'port
 /** État neutre : repas / séances vidés, montre à 300 kcal. */
 const base = (over = {}) => {
   const s = createInitialState()
+  delete s.healthSync // Ancien état local sans import Apple Santé.
   s.meals = []
   s.sport.sessions = []
   s.activity.activeKcal = 300
@@ -198,5 +199,18 @@ describe('semaine glissante datée', () => {
     expect(w).toHaveLength(7); expect(w[6]).toEqual({ date: today, value: 20 })
     expect(w.every((d) => Number.isFinite(d.value))).toBe(true)
     expect(w[5].value).toBe(10); expect(w[4].value).toBe(8)
+  })
+})
+
+describe('énergie Apple Santé', () => {
+  it('ne crédite pas deux fois une séance déjà incluse dans la montre', () => {
+    const s = base()
+    s.healthSync = { date: todayISO(), dailyActiveKcal: 400, days: {} }
+    s.sport.sessions = [sessionToday(200)]
+    expect(activeEnergy(s)).toMatchObject({ kcal: 400, source: 'Apple Watch' })
+    s.sport.sessions[0].addToDailyEnergy = true
+    expect(activeEnergy(s).kcal).toBe(600)
+    s.activeEnergySource = 'manual'
+    expect(activeEnergy(s)).toMatchObject({ kcal: 200, source: 'Estimation Controlla' })
   })
 })

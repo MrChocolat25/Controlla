@@ -40,7 +40,7 @@ export default function HealthDashboard() {
   const t = sumFoods(state.meals)
   const over = !!b.bmr && b.remaining < 0
   const sl = sleepSummary(state.sleep)
-  const hr = state.vitals.hrSeries24h
+  const hr = state.vitals.hrSeries24h.filter(Number.isFinite)
   const stepsPct = Math.min(100, Math.round((state.activity.steps / state.activity.stepsGoal) * 100))
   const goal = waterGoal(state.profile)
   const { last, delta, good } = weightDelta7(state)

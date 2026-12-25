@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import GlassSheet from '../glass/GlassSheet.jsx'
 import GlassButton from '../glass/GlassButton.jsx'
 import GlassSwitch from '../glass/GlassSwitch.jsx'
@@ -7,6 +7,7 @@ import { useControlla } from '../../context/ControllaContext.jsx'
 import { useUI } from '../../context/UIContext.jsx'
 import { sessionKcal, setStats, templateFromActive, templateKey } from '../../lib/sport.js'
 import { fmt } from '../../lib/format.js'
+import { activeEnergy } from '../../lib/health.js'
 
 const num = (v) => parseFloat(String(v ?? '').replace(',', '.')) || 0
 
@@ -20,6 +21,8 @@ export default function FinishWorkoutSheet({ open, onClose }) {
   const [save, setSave] = useState(true)
   const [toTemplate, setToTemplate] = useState(false)
   const [credit, setCredit] = useState(true)
+  const watch = activeEnergy(state).source === 'Apple Watch'
+  useEffect(() => { if (open) setCredit(!watch) }, [open, watch])
   if (!a) return null
 
   const run = a.type === 'run'
@@ -53,7 +56,7 @@ export default function FinishWorkoutSheet({ open, onClose }) {
         <Field label="Durée affichée par ma montre (min, facultatif)"><input className="field" inputMode="numeric" placeholder="ex : 52" value={minutes} onChange={(e) => setMinutes(e.target.value.replace(/[^0-9]/g, ''))} /></Field>
         {row('Sauvegarder dans l\u2019historique', null, save, setSave, 'Sauvegarder dans l\u2019historique')}
         {canTemplate && row('Enregistrer ces modifications dans le modèle', `Met à jour « ${prog.name} »`, toTemplate, setToTemplate, 'Mettre à jour le modèle')}
-        {kcal > 0 && save && row(`Envoyer ~${fmt(kcal)} kcal actives à Santé`, 'Estimation d\u2019après la durée ou la distance', credit, setCredit, 'Envoyer les calories à Santé')}
+        {kcal > 0 && save && row(`Ajouter ~${fmt(kcal)} kcal au jour`, watch ? 'La montre compte déjà cette activité' : 'Estimation selon la durée ou la distance', credit, setCredit, 'Envoyer les calories à Santé')}
         {kcal === 0 && <p className="text-[12.5px] t3">Renseigne la durée de ta montre pour estimer les calories actives.</p>}
       </div>
     </GlassSheet>

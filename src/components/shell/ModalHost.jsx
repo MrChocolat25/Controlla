@@ -3,6 +3,7 @@ import { useUI } from '../../context/UIContext.jsx'
 
 // Feuilles modales chargées à la demande
 const loaders = {
+  appleHealth: () => import('../modals/AppleHealthSheet.jsx'),
   addFood: () => import('../modals/AddFoodSheet.jsx'),
   streak: () => import('../modals/StreakSheet.jsx'),
   profile: () => import('../modals/ProfileSheet.jsx'),

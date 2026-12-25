@@ -151,11 +151,11 @@ Les pas par heure sont **SIM** (profil de marche normalisé jusqu'à l'heure cou
 
 ### 3.8 Sommeil
 
-Durée, score, barre des 4 phases interactive (Profond, Léger, Paradoxal, Éveillé) avec durée et pourcentage exacts, analyse courte, historique 7 jours avec ligne d'objectif. **OK** sur données fictives ; **API** pour la montre Amazfit.
+Durée, score, barre des 4 phases interactive (Profond, Léger, Paradoxal, Éveillé) avec durée et pourcentage exacts, analyse courte, historique 7 jours avec ligne d'objectif. **OK** sur données fictives ; **API** pour la montre Apple Watch SE 3.
 
 ### 3.9 Fréquence cardiaque
 
-Courbe 24 h avec lecture au toucher, min / moyenne / max, tendance du BPM au repos sur 7 jours, zones cardiaques (FC max = 220 − âge), SpO2 moyenne. **OK** sur données fictives ; **API** montre.
+Courbe 24 h avec lecture au toucher, min / moyenne / max, tendance du BPM au repos sur 7 jours, zones cardiaques (FC max = 220 − âge), variation nocturne de température au poignet. **OK** sur données fictives ; **API** montre.
 
 ### 3.10 Poids et tendances
 
@@ -287,7 +287,7 @@ Statut (Allumé, Veille, Verrouillé), profil Silencieux / Équilibré / Perf, i
 ## 10. Limites et dettes connues
 
 1. ~~Double système de séance~~ : résolu (V4). La séance Orga n'est plus qu'un reflet du Sport (`plannedWorkout` + `sport.active` / `sport.sessions`). La migration convertit une ancienne séance Orga validée en une seule séance Sport créditée.
-2. ~~Données de santé statiques~~ : résolu (V4). Sommeil, FC, SpO2, pas, calories et historiques sont générés de façon déterministe par date (`lib/healthSeed.js`), renouvelés chaque jour. Le changement de jour (`lib/rollover.js`, vérifié chaque minute et au retour sur l'onglet) archive la veille, comble les jours manqués et remet repas, eau et agenda à zéro. Le bouton discret « Simuler le jour suivant » du Cockpit permet de le tester.
+2. ~~Données de santé statiques~~ : résolu (V4). Sommeil, FC, température au poignet, pas, calories et historiques sont générés de façon déterministe par date (`lib/healthSeed.js`), renouvelés chaque jour. Le changement de jour (`lib/rollover.js`, vérifié chaque minute et au retour sur l'onglet) archive la veille, comble les jours manqués et remet repas, eau et agenda à zéro. Le bouton discret « Simuler le jour suivant » du Cockpit permet de le tester.
 3. **Pas d'authentification ni de multi-appareil** : un seul profil, stocké dans le navigateur ; vider le cache efface tout (hors export JSON manuel).
 4. **Mode hors ligne** : Open Food Facts utilise le cache et le catalogue local sans requête réseau. Les autres connecteurs restent simulés et aucune action n'est mise en file d'attente.
 5. **Estimations simplifiées** : calories de séance (MET fixe), distance des pas (foulée moyenne), CO2 et économies voiture (coefficients fixes).
@@ -362,3 +362,45 @@ Le scanner s’ouvre en plein écran et démarre la caméra après autorisation.
 Une nouvelle installation démarre avec des données vides. Les informations de profil sont facultatives au démarrage. La démonstration et l’import sont proposés explicitement. Les anciennes données locales restent disponibles pour un import volontaire. Les sauvegardes JSON peuvent être exportées et réimportées depuis le cockpit.
 
 Le stockage actuel reste local à ce navigateur. La gestion de plusieurs profils séparés et la synchronisation entre appareils ne sont pas disponibles dans cette version.
+
+
+## Apple Watch SE 3 et iPhone
+
+Le connecteur Apple Watch SE 3 utilise actuellement un import JSON local depuis le Cockpit. Il affiche la dernière importation et permet de choisir Auto, Apple Watch ou Estimation. Aucun accès direct à Apple Santé n’est disponible dans le navigateur. La température au poignet représente une variation nocturne en degrés Celsius. Une mesure absente est affichée par « -- ». Le score de sommeil et les phases sont affichés lorsqu’ils sont fournis.
+
+En mode Auto ou Apple Watch, une valeur positive d’énergie active importée pour la date du jour est prioritaire. Les séances ne sont pas ajoutées une seconde fois, sauf si « Ajouter aux kcal du jour » est activé pour une séance. En l’absence de valeur de la montre, ou en mode Estimation, les séances créditées fournissent l’estimation Controlla. Les séances restent visibles dans l’historique.
+
+### Format JSON Apple Santé
+
+Tous les champs sont facultatifs. Sans date, la date locale du jour est utilisée. Les dates futures, valeurs non finies et mesures hors limites sont refusées. Un nouvel import de la même date met à jour les mesures présentes. Les séances sont dédupliquées par date, nom et durée. Le format suivant peut être produit par un Raccourci iOS.
+
+```json
+{
+  "date": "2026-01-15",
+  "steps": 8200,
+  "activeKcal": 420,
+  "restingHr": 58,
+  "hrSamples": [{ "time": "08:00", "bpm": 64 }],
+  "sleep": {
+    "totalMinutes": 450,
+    "deepMinutes": 85,
+    "lightMinutes": 260,
+    "remMinutes": 105,
+    "awakeMinutes": 20,
+    "score": 82
+  },
+  "wristTempDeltaC": 0.1,
+  "weightKg": 78,
+  "workouts": [
+    { "name": "Course", "durationMin": 30, "activeKcal": 260, "distanceKm": 5, "avgCadence": 170, "avgPowerW": 220, "avgStrideLengthM": 0.98 }
+  ]
+}
+```
+
+L’import présente un aperçu avant confirmation. Les données restent dans le stockage local du navigateur et sont incluses dans les sauvegardes JSON Controlla.
+
+### Préparation native
+
+Le manifeste et les métadonnées permettent l’ajout à l’écran d’accueil sur iPhone. Les marges de sécurité sont prises en compte par l’interface et le scanner. Les assets de `dist/` peuvent être servis depuis un hébergement statique. À l’étape Capacitor, créer le projet iOS, intégrer un pont HealthKit et remplacer le stub de `src/services/healthSyncAdapter.js` par la synchronisation native. Le pont et les autorisations iOS restent à réaliser.
+
+Référence matérielle [Apple Watch SE 3](https://www.apple.com/apple-watch-se-3/specs/).

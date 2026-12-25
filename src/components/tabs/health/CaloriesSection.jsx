@@ -62,7 +62,8 @@ export default function CaloriesSection() {
             ),
           )}
         </div>
-        {b.sportKcal > 0 && <p className="mt-2 text-[12.5px] font-semibold" style={{ color: 'var(--c-good)' }}>Dont {b.sportKcal} kcal de séance Sport · montre {b.watchKcal} kcal</p>}
+        <p className="mt-2 text-[12.5px] t3">Source des actives · {b.source}</p>
+        {b.sportKcal > 0 && <p className="mt-2 text-[12.5px] font-semibold" style={{ color: 'var(--c-good)' }}>Dont {b.sportKcal} kcal de séances · Apple Watch {b.watchKcal} kcal</p>}
         <p className="mt-2 border-t pt-2 text-[14px] font-semibold t1" style={{ borderColor: 'var(--sep)' }}>
           = {fmt(b.target)} − {fmt(b.eaten)} → <span style={{ color: over ? 'var(--c-bad)' : 'var(--c-good)' }}>{signed(b.remaining).replace('+', '')} kcal</span>
         </p>

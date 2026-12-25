@@ -25,7 +25,7 @@ describe('graine quotidienne déterministe', () => {
       expect(awake).toBeGreaterThan(0)
       expect(d.sleep.score).toBeGreaterThanOrEqual(45); expect(d.sleep.score).toBeLessThanOrEqual(98)
       expect(d.restingHr).toBeGreaterThanOrEqual(49); expect(d.restingHr).toBeLessThanOrEqual(64)
-      expect(d.spo2).toBeGreaterThanOrEqual(95); expect(d.spo2).toBeLessThanOrEqual(99)
+      expect(d.wristTempDeltaC).toBeGreaterThanOrEqual(-0.3); expect(d.wristTempDeltaC).toBeLessThanOrEqual(0.3)
       expect(d.hrSeries24h).toHaveLength(24)
       expect(Math.max(...d.hrSeries24h.slice(0, 6))).toBeLessThan(d.restingHr + 8) // nuit calme
       expect(Math.abs(dayBalance(addDays('2026-01-01', i)))).toBeLessThan(700)

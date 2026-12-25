@@ -19,7 +19,10 @@ export default function SleepPage() {
   const { state } = useControlla()
   const [sel, setSel] = useState('deep')
   const sl = sleepSummary(state.sleep)
-  const cur = sl.stages.find((s) => s.id === sel)
+  const importedSleep = state.healthSync?.days?.[state.sleep.date]?.sleep
+  const phaseFields = { deep: 'deepMinutes', light: 'lightMinutes', rem: 'remMinutes', awake: 'awakeMinutes' }
+  const stages = sl.stages.filter((s) => importedSleep ? importedSleep[phaseFields[s.id]] != null : s.min > 0)
+  const cur = stages.find((s) => s.id === sel) || stages[0]
   const today = todayISO()
   const week = [...(state.history.sleepMin || []).filter((d) => d.date >= addDays(today, -6) && d.date < today && Number.isFinite(d.value)), ...(sl.asleep > 0 ? [{ date: today, value: sl.asleep }] : [])].sort((a,b) => a.date.localeCompare(b.date))
   const avg = Math.round(week.reduce((a, d) => a + d.value, 0) / Math.max(week.length, 1))
@@ -41,14 +44,14 @@ export default function SleepPage() {
           </Ring>
         </div>
 
-        <div className="mt-4 flex h-12 gap-[3px] overflow-hidden rounded-2xl" role="group" aria-label="Phases de sommeil">
-          {sl.stages.map((s) => (
+        {stages.length ? <><div className="mt-4 flex h-12 gap-[3px] overflow-hidden rounded-2xl" role="group" aria-label="Phases de sommeil">
+          {stages.map((s) => (
             <button key={s.id} type="button" aria-pressed={sel === s.id} aria-label={`${s.label} ${fmtDuration(s.min)}`} className="h-full transition-all duration-500"
               style={{ width: `${s.pct}%`, background: s.color, opacity: sel === s.id ? 1 : 0.5, transform: sel === s.id ? 'scaleY(1)' : 'scaleY(0.82)' }} onClick={() => setSel(s.id)} />
           ))}
         </div>
         <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1">
-          {sl.stages.map((s) => (
+          {stages.map((s) => (
             <button key={s.id} type="button" className="flex min-h-[44px] items-center gap-1.5 text-[13px] font-semibold" style={{ color: sel === s.id ? 'var(--text)' : 'var(--text-3)' }} onClick={() => setSel(s.id)}>
               <span className="h-2.5 w-2.5 rounded-full" style={{ background: s.color }} aria-hidden />{s.label}
             </button>
@@ -57,7 +60,7 @@ export default function SleepPage() {
         <div className="inset mt-2 flex items-center justify-between gap-3 p-3" aria-live="polite">
           <div><p className="text-[15px] font-bold t1">{cur.label} · {fmtDuration(cur.min)}</p><p className="text-[12.5px] t2">{NOTES[cur.id]}</p></div>
           <span className="text-[22px] font-bold t1">{fmt(cur.pct, 1)} %</span>
-        </div>
+        </div></> : <p className="mt-4 text-sm t2">Phases non renseignées.</p>}
       </GlassCard>
 
       <GlassCard className="p-5">

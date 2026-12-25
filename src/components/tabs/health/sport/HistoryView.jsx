@@ -30,11 +30,11 @@ export default function HistoryView() {
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[16px] font-bold t1">{s.title}</p>
                 <p className="text-[12.5px] t2">{sessionDate(s.date)} · {detail}{s.durationMin ? ` · ${s.durationMin} min` : ''}</p>
-                {run && [s.avgCadence, s.avgStrideLengthM, s.avgPowerW].some(Number.isFinite) && <p className="text-[12px] t3">{[Number.isFinite(s.avgCadence) ? `Cadence ${s.avgCadence} pas/min` : null, Number.isFinite(s.avgStrideLengthM) ? `Foulée ${fmt(s.avgStrideLengthM, 2)} m` : null, Number.isFinite(s.avgPowerW) ? `Puissance ${s.avgPowerW} W` : null].filter(Boolean).join(' · ')}</p>}
+                {run && [s.avgCadence, s.strideLengthM ?? s.avgStrideLengthM, s.groundContactTimeMs, s.verticalOscillationCm, s.avgPowerW].some(Number.isFinite) && <p className="text-[12px] t3">{[Number.isFinite(s.avgCadence) ? `Cadence ${s.avgCadence} pas/min` : null, Number.isFinite(s.strideLengthM ?? s.avgStrideLengthM) ? `Foulée ${fmt(s.strideLengthM ?? s.avgStrideLengthM, 2)} m` : null, Number.isFinite(s.groundContactTimeMs) ? `Contact ${s.groundContactTimeMs} ms` : null, Number.isFinite(s.verticalOscillationCm) ? `Oscillation ${fmt(s.verticalOscillationCm, 1)} cm` : null, Number.isFinite(s.avgPowerW) ? `Puissance ${s.avgPowerW} W` : null].filter(Boolean).join(' · ')}</p>}
                 {included && <p className="text-[12px] font-semibold" style={{ color: 'var(--c-good)' }}>+{fmt(s.kcal)} kcal envoyées à Santé</p>}
               </div>
             </div>
-            <label className="mt-2 flex min-h-[44px] items-center gap-2 text-sm t2"><input type="checkbox" checked={included} onChange={() => actions.toggleSessionEnergy(s.id, !included)} />Ajouter aux kcal du jour</label>
+            {state.activeEnergySource !== 'watch' && <label className="mt-2 flex min-h-[44px] items-center gap-2 text-sm t2"><input type="checkbox" checked={included} onChange={() => actions.toggleSessionEnergy(s.id, !included)} />Ajouter aux kcal du jour</label>}
             <div className="mt-3 flex gap-2">
               <GlassButton size="sm" variant="primary" icon={RotateCcw} className="flex-1" onClick={() => actions.startWorkoutFromSession(s)}>Refaire</GlassButton>
               <button type="button" className="icon-btn" aria-label={`Supprimer ${s.title}`} style={{ color: 'var(--c-bad)' }} onClick={() => { actions.removeSession(s.id); toast('Séance supprimée', { action: { label: 'Annuler', onClick: () => actions.restoreSession(s) }, duration: 5000 }) }}><Trash2 size={17} /></button>

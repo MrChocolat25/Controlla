@@ -1,6 +1,5 @@
 // Calculs santé purs (aucun état) : BMR, budget calorique, macros, score de forme, analyse IA.
 import { addDays, clamp, fmt, fmtDuration, todayISO, uid } from './format.js'
-import { sportKcalToday } from './sport.js'
 import { detectPrepState } from './foodPrep.js'
 
 /** 1 kg de variation ≈ 7 700 kcal => 1 100 kcal/jour pour 1 kg/semaine. */
@@ -54,7 +53,11 @@ export function activeEnergy(state, today = todayISO()) {
   const sync = state.healthSync
   const watch = sync?.days?.[today]?.activeKcal ?? (sync?.date === today ? sync.dailyActiveKcal : null)
   const sessions = (state.sport?.sessions || []).filter((s) => s.date === today)
-  if (mode !== 'manual' && Number.isFinite(watch) && watch > 0) {
+  if (mode === 'watch') {
+    const kcal = Number.isFinite(watch) && watch > 0 ? watch : 0
+    return { kcal, watchKcal: kcal, sportKcal: 0, source: 'Apple Watch' }
+  }
+  if (mode === 'auto' && Number.isFinite(watch) && watch > 0) {
     const extra = sessions.filter((s) => s.addToDailyEnergy === true).reduce((a,s) => a + (Number(s.kcal) || 0), 0)
     return { kcal: watch + extra, watchKcal: watch, sportKcal: extra, source: 'Apple Watch' }
   }
@@ -141,7 +144,7 @@ export function buildInsights(state) {
   const pPct = m.protein ? t.protein / m.protein : 0
 
   const todaySessions = (state.sport?.sessions || []).filter((x) => x.date === todayISO())
-  const sportKcal = sportKcalToday(state.sport?.sessions)
+  const sportKcal = b.sportKcal
   if (todaySessions.length)
     out.push({ tone: 'good', short: sportKcal > 0 ? `Séance terminée : +${sportKcal} kcal actives ajoutées à ton budget.` : 'Séance terminée : bravo, belle régularité.', text: `Bravo, séance terminée${sportKcal > 0 ? ` : +${sportKcal} kcal actives ajoutées à ton budget` : ''}. Pense à une collation riche en protéines pour bien récupérer.` })
   if (pPct < 0.6)

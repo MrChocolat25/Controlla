@@ -56,7 +56,7 @@ export default function FinishWorkoutSheet({ open, onClose }) {
         <Field label="Durée affichée par ma montre (min, facultatif)"><input className="field" inputMode="numeric" placeholder="ex : 52" value={minutes} onChange={(e) => setMinutes(e.target.value.replace(/[^0-9]/g, ''))} /></Field>
         {row('Sauvegarder dans l\u2019historique', null, save, setSave, 'Sauvegarder dans l\u2019historique')}
         {canTemplate && row('Enregistrer ces modifications dans le modèle', `Met à jour « ${prog.name} »`, toTemplate, setToTemplate, 'Mettre à jour le modèle')}
-        {kcal > 0 && save && row(`Ajouter ~${fmt(kcal)} kcal au jour`, watch ? 'La montre compte déjà cette activité' : 'Estimation selon la durée ou la distance', credit, setCredit, 'Envoyer les calories à Santé')}
+        {kcal > 0 && save && state.activeEnergySource !== 'watch' && row(`Ajouter ~${fmt(kcal)} kcal au jour`, watch ? 'La montre compte déjà cette activité' : 'Estimation selon la durée ou la distance', credit, setCredit, 'Envoyer les calories à Santé')}
         {kcal === 0 && <p className="text-[12.5px] t3">Renseigne la durée de ta montre pour estimer les calories actives.</p>}
       </div>
     </GlassSheet>

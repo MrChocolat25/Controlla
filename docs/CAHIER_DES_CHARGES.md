@@ -404,3 +404,8 @@ L’import présente un aperçu avant confirmation. Les données restent dans le
 Le manifeste et les métadonnées permettent l’ajout à l’écran d’accueil sur iPhone. Les marges de sécurité sont prises en compte par l’interface et le scanner. Les assets de `dist/` peuvent être servis depuis un hébergement statique. À l’étape Capacitor, créer le projet iOS, intégrer un pont HealthKit et remplacer le stub de `src/services/healthSyncAdapter.js` par la synchronisation native. Le pont et les autorisations iOS restent à réaliser.
 
 Référence matérielle [Apple Watch SE 3](https://www.apple.com/apple-watch-se-3/specs/).
+
+
+### Import incrémental Apple Santé
+
+Le format version 1 accepte un jour ou une liste de jours, les mesures horaires, les phases de sommeil et les métriques de course facultatives. Les champs vides sont ignorés et les données du même jour sont fusionnées. Le guide de l’import local se trouve dans [health-sync-bridge.md](health-sync-bridge.md). La synchronisation automatique distante n’est pas disponible dans cette version.

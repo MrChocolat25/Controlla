@@ -40,9 +40,10 @@ export function rolloverState(state, today, { variant, hour = 12 } = {}) {
     }
     const foodHistory = state.meals.length ? [...new Set([...state.foodHistory, last])].sort() : state.foodHistory
     return { ...state, lastActiveDate: today, history, foodHistory, meals: [], water: 0,
+      healthSync: { ...state.healthSync, date: today, dailyActiveKcal: state.healthSync?.days?.[today]?.activeKcal ?? null },
       activity: { ...state.activity, steps: 0, activeKcal: 0 },
       sleep: { date: today, score: null, stages: { deep: 0, light: 0, rem: 0, awake: 0 }, source: null },
-      vitals: { restingHr: null, hrSeries24h: [], spo2: null } }
+      vitals: { restingHr: null, hrSeries24h: [], wristTempDeltaC: null } }
   }
   const v = variant ?? state.dayVariant ?? 0
 
@@ -66,6 +67,7 @@ export function rolloverState(state, today, { variant, hour = 12 } = {}) {
     ...state,
     lastActiveDate: today,
     dayVariant: v,
+    healthSync: { ...state.healthSync, date: today, dailyActiveKcal: t.activeKcal, days: { ...state.healthSync?.days, [today]: { date: today, activeKcal: t.activeKcal } } },
     history,
     balanceSeries: [...balance.map((e) => ({ date: e.date, balanceKcal: e.value })), { date: today, balanceKcal: 0 }],
     foodHistory: [...food].sort(),

@@ -1,0 +1,50 @@
+import { useMemo, useState } from 'react'
+import { Copy, Upload } from 'lucide-react'
+import GlassSheet from '../glass/GlassSheet.jsx'
+import GlassButton from '../glass/GlassButton.jsx'
+import { useControlla } from '../../context/ControllaContext.jsx'
+import { parseHealthSnapshot } from '../../lib/healthImport.js'
+import { HEALTH_EXAMPLE } from '../../services/healthSyncAdapter.js'
+
+export default function AppleHealthSheet({ open, onClose }) {
+  const { state, actions } = useControlla()
+  const [raw, setRaw] = useState(''), [notice, setNotice] = useState('')
+  const preview = useMemo(() => {
+    if (!raw.trim()) return null
+    try { return { data: parseHealthSnapshot(raw) } } catch (e) { return { error: e.message } }
+  }, [raw])
+  const read = async (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    try { setRaw(await file.text()); setNotice('') } catch { setNotice('Lecture du fichier impossible.') }
+    e.target.value = ''
+  }
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(HEALTH_EXAMPLE); setNotice('Modèle copié.') }
+    catch { setRaw(HEALTH_EXAMPLE); setNotice('Modèle affiché dans le champ JSON.') }
+  }
+  const fields = preview?.data ? Object.keys(preview.data).filter((k) => k !== 'date').join(', ') : ''
+  return <GlassSheet open={open} onClose={onClose} title="Apple Watch SE 3 / Apple Santé" subtitle="Import local par fichier ou texte JSON"
+    footer={<GlassButton variant="primary" className="w-full" disabled={!preview?.data} onClick={() => { actions.importHealth(preview.data); onClose() }}>Confirmer l’import</GlassButton>}>
+    <div className="flex flex-col gap-3">
+      <p className="text-sm t2">Dernier import · {state.healthSync?.lastImport ? new Date(state.healthSync.lastImport).toLocaleString('fr-FR') : 'Aucun'}</p>
+      <label className="flex min-h-[44px] flex-col gap-1 text-sm font-semibold t1">Source des calories actives
+        <select className="field" value={state.activeEnergySource || 'auto'} onChange={(e) => actions.setEnergySource(e.target.value)}>
+          <option value="auto">Auto</option><option value="watch">Apple Watch</option><option value="manual">Estimation</option>
+        </select>
+      </label>
+      <GlassButton icon={Copy} onClick={copy}>Copier le modèle JSON</GlassButton>
+      <label className="flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-full text-sm font-semibold t2"><Upload size={17} />Choisir un fichier JSON
+        <input type="file" className="sr-only" accept=".json,application/json" onChange={read} />
+      </label>
+      <label className="text-sm font-semibold t1">Ou coller le JSON
+        <textarea className="field mt-2 min-h-[120px] w-full font-mono text-sm" value={raw} onChange={(e) => setRaw(e.target.value)} />
+      </label>
+      <div role="status" aria-live="polite" className="inset p-3 text-sm t2">
+        {preview?.error || (preview?.data ? 'Aperçu · ' + preview.data.date + ' · ' + fields : 'Aucune donnée à importer.')}
+        {preview?.data && <pre className="mt-2 whitespace-pre-wrap break-words text-xs">{JSON.stringify(preview.data, null, 2)}</pre>}
+        {notice && <p>{notice}</p>}
+      </div>
+    </div>
+  </GlassSheet>
+}

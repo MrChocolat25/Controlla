@@ -128,6 +128,12 @@ export default function CockpitTab() {
         <ul className="flex flex-col">
           {state.connectors.map((c) => {
             const Icon = ICONS[c.icon] || Plug
+            if (c.id === 'apple-watch') return <li key={c.id} className="border-b" style={{ borderColor: 'var(--sep)' }}>
+              <button type="button" className="flex min-h-[60px] w-full items-center gap-3 py-2 text-left" onClick={() => openModal('appleHealth')}>
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl" style={{ background: 'var(--inset)' }}><Watch size={19} aria-hidden /></span>
+                <span className="min-w-0 flex-1"><b className="block t1">Apple Watch SE 3 / Apple Santé</b><span className="text-xs t2">{state.healthSync?.lastImport ? 'Import local effectué' : 'Importer un fichier JSON'}</span></span>
+              </button>
+            </li>
               if (c.id === 'off') {
                 const status = offline ? 'Cache hors ligne' : offMeta.error ? 'Erreur récente' : offMeta.lastSuccess ? 'Connecté' : 'À tester'
                 return <li key={c.id} className="border-b" style={{ borderColor: 'var(--sep)' }}>
@@ -166,16 +172,16 @@ export default function CockpitTab() {
 
       {/* D. Outils Sandbox */}
       <GlassCard className="p-5">
-        <SectionHeader title="Outils Sandbox" icon={FlaskConical} color="var(--c-warn)" />
+        <SectionHeader title="Données locales" icon={FlaskConical} color="var(--c-warn)" />
         <div className="flex flex-col gap-2.5">
           <GlassButton icon={FlaskConical} onClick={() => setConfirmDemo(true)}>Charger les données de démo</GlassButton>
           <BackupImport onBackup={setBackup} onError={toast} />
-          <GlassButton icon={Zap} onClick={() => { actions.simulateActiveDay(); toast('Journée active simulée : +450 kcal · +4 200 pas') }}>Simuler journée active (+450 kcal / +4 200 pas)</GlassButton>
-          <GlassButton variant="ghost" size="sm" icon={SkipForward} onClick={() => { actions.simulateNextDay(); toast('Jour suivant simulé : historiques et série mis à jour') }}>Simuler le jour suivant</GlassButton>
+          {state.demoMode && <><GlassButton icon={Zap} onClick={() => { actions.simulateActiveDay(); toast('Journée active simulée : +450 kcal · +4 200 pas') }}>Simuler journée active (+450 kcal / +4 200 pas)</GlassButton>
+          <GlassButton variant="ghost" size="sm" icon={SkipForward} onClick={() => { actions.simulateNextDay(); toast('Jour suivant simulé : historiques et série mis à jour') }}>Simuler le jour suivant</GlassButton></>}
           <GlassButton icon={Download} onClick={() => openModal('export')}>Exporter l'état (JSON)</GlassButton>
           <GlassButton variant="danger" icon={RotateCcw} onClick={() => setConfirmReset(true)}>Réinitialiser le Sandbox</GlassButton>
         </div>
-        <p className="mt-3 flex items-center gap-1.5 text-[12px] t3"><CalendarDays size={12} aria-hidden />Controlla v0.1 · données fictives · clé controlla_sandbox_v3</p>
+        <p className="mt-3 flex items-center gap-1.5 text-[12px] t3"><CalendarDays size={12} aria-hidden />Controlla · données enregistrées localement</p>
       </GlassCard>
 
       <GlassDialog open={confirmReset} danger title="Réinitialiser le Sandbox ?" message="Toutes les données fictives (repas, pesées, tâches, appareils…) reviendront à leur état initial. Tes réglages d'apparence sont conservés." confirmLabel="Réinitialiser"

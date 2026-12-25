@@ -2,7 +2,7 @@
  * Données initiales du Sandbox Controlla.
  * Structurées comme de vraies réponses d'API :
  *  - Aliments  -> champs Open Food Facts (product_name, nutriments.*_100g, nutriscore_grade, nova_group)
- *  - Santé     -> HealthKit / Health Connect (HKQuantityType: heartRate, stepCount, oxygenSaturation, sleepAnalysis)
+ *  - Santé     -> HealthKit / Health Connect (HKQuantityType: heartRate, stepCount, wristTemperature, sleepAnalysis)
  *  - Domotique -> entités Home Assistant (light.*, sensor.*, switch.*)
  */
 import { addDays, todayISO, uid } from '../lib/format.js'
@@ -130,6 +130,8 @@ export function createDemoState() {
   // Données de santé du jour générées de façon déterministe (stables toute la journée, variées d'un jour à l'autre)
   const bundle = todayBundle(today, 0, new Date().getHours())
   return {
+    activeEnergySource: 'auto',
+    healthSync: { date: today, dailyActiveKcal: bundle.activeKcal, days: { [today]: { date: today, activeKcal: bundle.activeKcal } }, lastImport: null },
     demoMode: true,
     onboardingDone: true,
     _version: 4,
@@ -212,7 +214,7 @@ export function createDemoState() {
       { id: 'm4', from: 'Free Mobile', subject: 'Évolution de votre forfait', time: 'Lun.', tag: 'admin', status: 'new', summary: 'Le forfait passe de 12,99 € à 14,99 € par mois à compter du mois prochain. Vous pouvez résilier sans frais jusqu\u2019à cette date. Aucune action obligatoire.', suggestion: { type: 'task', label: 'Ajouter à mes tâches', text: 'Comparer les forfaits mobiles', priority: 'normal' }, suggestionDone: false },
     ],
     connectors: [
-      { id: 'amazfit', name: 'Amazfit GTS 2 Mini', source: 'Health Connect / Apple Santé', status: 'connected', lastSync: minsAgo(4), icon: 'watch' },
+      { id: 'apple-watch', name: 'Apple Watch SE 3 (via Apple Santé)', source: 'Apple Santé · import JSON', status: 'connected', lastSync: minsAgo(4), icon: 'watch' },
       { id: 'scale', name: 'Balance connectée', source: 'Bluetooth LE · Pesée auto', status: 'connected', lastSync: minsAgo(312), icon: 'scale' },
       { id: 'off', name: 'Open Food Facts', source: 'API produits (world.openfoodfacts.org)', status: 'sandbox', lastSync: minsAgo(45), icon: 'barcode' },
       { id: 'ha', name: 'Home Assistant', source: 'REST /api/states · light.*, sensor.*', status: 'sandbox', lastSync: minsAgo(1), icon: 'home' },
@@ -229,11 +231,12 @@ export function createInitialState() {
   const demo = createDemoState()
   return {
     ...demo, demoMode: false, onboardingDone: false,
+    activeEnergySource: 'auto', healthSync: { date: null, dailyActiveKcal: null, days: {}, lastImport: null },
     profile: { ...demo.profile, displayName: '', sex: null, age: 0, heightCm: 0, weightKg: 0, streakDays: 0 },
     foodHistory: [], bestFoodStreak: 0, savedMeals: [], foodUsage: [], favoriteFoods: [], favoriteFoodItems: [],
     meals: [], water: 0, activity: { activeKcal: 0, steps: 0, stepsGoal: 10000 },
-    sleep: { date: demo.lastActiveDate, score: null, stages: { deep: 0, light: 0, rem: 0, awake: 0 }, source: null },
-    vitals: { restingHr: null, hrSeries24h: [], spo2: null },
+    sleep: { date: demo.lastActiveDate, totalMinutes: null, score: null, stages: { deep: 0, light: 0, rem: 0, awake: 0 }, source: null },
+    vitals: { restingHr: null, hrSeries24h: [], wristTempDeltaC: null },
     history: { steps: [], sleepMin: [], sleepScore: [], restingHr: [] }, weights: [], balanceSeries: [],
     sport: { ...demo.sport, programs: [], sessions: [], records: [], active: null, rest: null },
     devices: { lights: [], activeRoutine: null, pc: { ...demo.devices.pc, state: 'sleep', configured: false } },

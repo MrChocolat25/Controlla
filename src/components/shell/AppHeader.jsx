@@ -40,8 +40,8 @@ export default function AppHeader({ tab, scrolled, resolvedTheme, onToggleTheme 
           </div>
           <div className="flex flex-none items-center gap-2">
             {tab === 'health' && streakBtn}
-            <span className="badge" style={{ '--bc': 'var(--c-warn)' }} title="Les données sont fictives et stockées localement">
-              <FlaskConical size={12} aria-hidden /> Sandbox
+            <span className="badge" style={{ '--bc': 'var(--c-warn)' }} title={state.demoMode ? "Données de démonstration" : "Données locales"}>
+              {state.demoMode ? <><FlaskConical size={12} aria-hidden /> Démo</> : "Local"}
             </span>
             {themeBtn}
           </div>

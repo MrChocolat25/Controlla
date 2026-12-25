@@ -4,8 +4,8 @@ import GlassCard from '../../../glass/GlassCard.jsx'
 import Ring from '../../../charts/Ring.jsx'
 import BarChart from '../../../charts/BarChart.jsx'
 import { useControlla } from '../../../../context/ControllaContext.jsx'
-import { sleepSummary, weekSeries } from '../../../../lib/health.js'
-import { fmt, fmtDuration, fmtWeekday } from '../../../../lib/format.js'
+import { sleepSummary } from '../../../../lib/health.js'
+import { addDays, todayISO, fmt, fmtDuration, fmtWeekday } from '../../../../lib/format.js'
 
 const NOTES = {
   deep: 'Récupération physique et hormonale.',
@@ -20,8 +20,9 @@ export default function SleepPage() {
   const [sel, setSel] = useState('deep')
   const sl = sleepSummary(state.sleep)
   const cur = sl.stages.find((s) => s.id === sel)
-  const week = weekSeries(state.history.sleepMin, sl.asleep)
-  const avg = Math.round(week.reduce((a, d) => a + d.value, 0) / week.length)
+  const today = todayISO()
+  const week = [...(state.history.sleepMin || []).filter((d) => d.date >= addDays(today, -6) && d.date < today && Number.isFinite(d.value)), ...(sl.asleep > 0 ? [{ date: today, value: sl.asleep }] : [])].sort((a,b) => a.date.localeCompare(b.date))
+  const avg = Math.round(week.reduce((a, d) => a + d.value, 0) / Math.max(week.length, 1))
   const analysis = sl.deepPct < 15
     ? `Sommeil profond court (${Math.round(sl.deepPct)} % de la nuit, cible ≥ 15 %). Évite les écrans tard et garde une chambre fraîche ce soir.`
     : 'Bonne répartition des phases : ton sommeil profond couvre la cible de 15 %.'
@@ -32,10 +33,10 @@ export default function SleepPage() {
         <div className="flex items-center justify-between">
           <div>
             <p className="big-num text-[46px] t1">{fmtDuration(sl.asleep)}</p>
-            <p className="mt-1.5 text-[13px] t3">endormi · {fmtDuration(sl.inBed)} au lit · {state.sleep.source === 'amazfit_gts2_mini' ? 'Amazfit GTS 2 Mini' : 'Montre'}</p>
+            <p className="mt-1.5 text-[13px] t3">endormi · {fmtDuration(sl.inBed)} au lit · {state.sleep.source === 'apple_watch_se3' ? 'Apple Watch SE 3' : 'Source locale'}</p>
           </div>
           <Ring size={78} stroke={8} value={state.sleep.score / 100} from="var(--c-sleep)" to="var(--s-rem)">
-            <span className="text-[22px] font-bold leading-none t1">{state.sleep.score}</span>
+            <span className="text-[22px] font-bold leading-none t1">{state.sleep.score ?? '--'}</span>
             <span className="text-[10.5px] font-semibold t3">score</span>
           </Ring>
         </div>
@@ -61,12 +62,12 @@ export default function SleepPage() {
 
       <GlassCard className="p-5">
         <p className="mb-1.5 flex items-center gap-2 text-[15px] font-bold t1"><Lightbulb size={17} style={{ color: 'var(--c-sleep)' }} aria-hidden />Analyse</p>
-        <p className="text-[14.5px] leading-relaxed t2">{analysis}</p>
+        <p className="text-[14.5px] leading-relaxed t2">{state.sleep.stages.deep + state.sleep.stages.light + state.sleep.stages.rem > 0 ? analysis : 'Phases non renseignées.'}</p>
       </GlassCard>
 
       <GlassCard className="p-5">
         <h2 className="h-section mb-3">7 derniers jours</h2>
-        <BarChart data={week.map((d, i) => ({ label: i === 6 ? 'Auj.' : fmtWeekday(d.date), value: d.value }))} goal={450} goalLabel="7h30" color="var(--c-sleep)" height={160} format={(v) => fmtDuration(v)} />
+        <BarChart data={week.map((d, i) => ({ label: d.date === today ? 'Auj.' : fmtWeekday(d.date), value: d.value }))} goal={450} goalLabel="7h30" color="var(--c-sleep)" height={160} format={(v) => fmtDuration(v)} />
         <p className="mt-2 text-[13px] t2">Moyenne : <b className="t1">{fmtDuration(avg)}</b> par nuit</p>
       </GlassCard>
     </div>

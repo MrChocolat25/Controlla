@@ -35,7 +35,7 @@ export function hourlyStepWeights(dateISO, variant = 0) {
   return w.map((v) => v / sum)
 }
 
-/** Journée complète : sommeil de la nuit, FC 24 h, FC repos, SpO2, pas et calories actives de la journée entière. */
+/** Journée complète : sommeil de la nuit, FC 24 h, FC repos, température au poignet, pas et calories actives de la journée entière. */
 export function dayHealth(dateISO, variant = 0) {
   const r = rngFrom(`${dateISO}#${variant}`)
   const range = (a, b) => a + (b - a) * r()
@@ -50,7 +50,7 @@ export function dayHealth(dateISO, variant = 0) {
 
   // FC repos : un peu plus basse après une bonne nuit
   const restingHr = Math.round(clampN(57 - ((asleep - 420) / 60) * 1.2 + range(-2, 2), 49, 64))
-  const spo2 = Math.round(range(95.6, 98.9))
+  const wristTempDeltaC = Math.round(range(-0.3, 0.3) * 10) / 10
 
   // Courbe FC 24 h : nuit au calme, réveil, journée active, éventuel pic d'effort en fin d'après-midi
   const effortHour = r() < 0.6 ? 17 + Math.floor(r() * 3) : -1
@@ -69,7 +69,7 @@ export function dayHealth(dateISO, variant = 0) {
 
   const steps = Math.round(range(5200, 12500))
   const activeKcal = Math.round(steps * 0.034 + range(40, 110))
-  return { sleep: { asleep, awake, stages: { deep, light, rem, awake }, score }, restingHr, spo2, hrSeries24h, steps, activeKcal }
+  return { sleep: { asleep, awake, stages: { deep, light, rem, awake }, score }, restingHr, wristTempDeltaC, hrSeries24h, steps, activeKcal }
 }
 
 /** Balance calorique d'une journée passée (mangé − dépensé), centrée sur un léger déficit. */
@@ -88,8 +88,8 @@ export function todayBundle(dateISO, variant = 0, hour = 12) {
   const upTo = Math.max(hour, 9)
   const frac = w.slice(0, upTo + 1).reduce((a, b) => a + b, 0)
   return {
-    sleep: { date: dateISO, score: d.sleep.score, stages: d.sleep.stages, source: 'amazfit_gts2_mini' },
-    vitals: { restingHr: d.restingHr, hrSeries24h: d.hrSeries24h, spo2: d.spo2 },
+    sleep: { date: dateISO, score: d.sleep.score, stages: d.sleep.stages, source: 'apple_watch_se3' },
+    vitals: { restingHr: d.restingHr, hrSeries24h: d.hrSeries24h, wristTempDeltaC: d.wristTempDeltaC },
     steps: Math.round(d.steps * frac),
     activeKcal: Math.round(d.activeKcal * frac),
   }

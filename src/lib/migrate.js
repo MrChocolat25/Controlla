@@ -52,6 +52,9 @@ export function migrateState(saved, fresh, today) {
 
   const merged = mergeDefensive(fresh, saved)
   merged.lastActiveDate = lastActive
+  merged.activeEnergySource = ['auto', 'watch', 'manual'].includes(saved.activeEnergySource) ? saved.activeEnergySource : 'auto'
+  merged.healthSync = { date: saved.healthSync?.date ?? null, dailyActiveKcal: Number.isFinite(saved.healthSync?.dailyActiveKcal) ? saved.healthSync.dailyActiveKcal : null, lastImport: saved.healthSync?.lastImport ?? null, days: isObj(saved.healthSync?.days) ? saved.healthSync.days : {} }
+  if (Number.isFinite(saved.vitals?.wristTempDeltaC)) merged.vitals.wristTempDeltaC = saved.vitals.wristTempDeltaC
   merged._version = 4
   merged.onboardingDone = saved.onboardingDone ?? true
   merged.demoMode = saved.demoMode === true

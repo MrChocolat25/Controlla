@@ -6,9 +6,9 @@ import BarChart from '../../../charts/BarChart.jsx'
 import { Badge } from '../../../ui/bits.jsx'
 import { useControlla } from '../../../../context/ControllaContext.jsx'
 import { useNow } from '../../../../lib/hooks.js'
-import { hourlySteps, stepsToKm, weekSeries } from '../../../../lib/health.js'
+import { hourlySteps, stepsToKm } from '../../../../lib/health.js'
 import { hourlyStepWeights } from '../../../../lib/healthSeed.js'
-import { fmt, fmtWeekday } from '../../../../lib/format.js'
+import { addDays, todayISO, fmt, fmtWeekday } from '../../../../lib/format.js'
 
 /** Page "Pas" : progression, distance, répartition horaire, historique 7 jours, objectif. */
 export default function StepsPage() {
@@ -18,9 +18,10 @@ export default function StepsPage() {
   const pct = Math.round((steps / stepsGoal) * 100)
   const km = stepsToKm(steps, state.profile.heightCm)
   const hourly = hourlySteps(steps, now, hourlyStepWeights(state.lastActiveDate, state.dayVariant)).map((v, h) => ({ label: h % 6 === 0 ? `${h}h` : '', value: v, active: h <= now.getHours() }))
-  const week = weekSeries(state.history.steps, steps)
+  const today = todayISO()
+  const week = [...(state.history.steps || []).filter((d) => d.date >= addDays(today, -6) && d.date < today && Number.isFinite(d.value)), ...(steps > 0 || state.healthSync?.days?.[today]?.steps === 0 ? [{ date: today, value: steps }] : [])].sort((a,b) => a.date.localeCompare(b.date))
   const reached = week.filter((d) => d.value >= stepsGoal).length
-  const avg = Math.round(week.reduce((a, d) => a + d.value, 0) / week.length)
+  const avg = Math.round(week.reduce((a, d) => a + d.value, 0) / Math.max(week.length, 1))
 
   return (
     <div className="flex flex-col gap-4">
@@ -41,16 +42,16 @@ export default function StepsPage() {
 
       <GlassCard className="p-5">
         <h2 className="h-section mb-1">Répartition horaire</h2>
-        <p className="mb-3 text-[12.5px] t3">Touche une barre pour lire sa valeur · pas par heure</p>
-        <BarChart data={hourly} color="var(--c-good)" height={140} format={(v) => `${fmt(v)}`} />
+        <p className="mb-3 text-[12.5px] t3">{state.demoMode ? 'Répartition horaire de démonstration' : 'Répartition horaire indisponible pour cet import.'}</p>
+        {state.demoMode && <BarChart data={hourly} color="var(--c-good)" height={140} format={(v) => `${fmt(v)}`} />}
       </GlassCard>
 
       <GlassCard className="p-5">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="h-section">7 derniers jours</h2>
-          <Badge color={reached >= 4 ? 'var(--c-good)' : 'var(--c-warn)'}>{reached}/7 objectifs</Badge>
+          <Badge color={reached >= 4 ? 'var(--c-good)' : 'var(--c-warn)'}>{reached}/{week.length} objectifs</Badge>
         </div>
-        <BarChart data={week.map((d, i) => ({ label: i === 6 ? 'Auj.' : fmtWeekday(d.date), value: d.value }))} goal={stepsGoal} goalLabel="objectif" color="var(--c-good)" height={160} format={(v) => fmt(v)} />
+        <BarChart data={week.map((d, i) => ({ label: d.date === today ? 'Auj.' : fmtWeekday(d.date), value: d.value }))} goal={stepsGoal} goalLabel="objectif" color="var(--c-good)" height={160} format={(v) => fmt(v)} />
         <p className="mt-2 text-[13px] t2">Moyenne : <b className="t1">{fmt(avg)}</b> pas / jour</p>
       </GlassCard>
 

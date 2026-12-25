@@ -49,7 +49,7 @@ export default function SleepPage() {
         </div>
         <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1">
           {sl.stages.map((s) => (
-            <button key={s.id} type="button" className="flex min-h-[32px] items-center gap-1.5 text-[13px] font-semibold" style={{ color: sel === s.id ? 'var(--text)' : 'var(--text-3)' }} onClick={() => setSel(s.id)}>
+            <button key={s.id} type="button" className="flex min-h-[44px] items-center gap-1.5 text-[13px] font-semibold" style={{ color: sel === s.id ? 'var(--text)' : 'var(--text-3)' }} onClick={() => setSel(s.id)}>
               <span className="h-2.5 w-2.5 rounded-full" style={{ background: s.color }} aria-hidden />{s.label}
             </button>
           ))}

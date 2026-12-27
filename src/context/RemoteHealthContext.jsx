@@ -4,7 +4,7 @@ import { mergeHealthImport, parseHealthImport } from '../lib/healthImport.js'
 import { loadRemoteHealthJson } from '../services/remoteHealthJson.js'
 
 const CONFIG_KEY = 'controlla_health_sync_config_v1'
-const EMPTY_CONFIG = { endpointUrl: '', autoSyncOnLaunch: false }
+const EMPTY_CONFIG = { endpointUrl: '', bearerToken: '', autoSyncOnLaunch: false }
 const COOLDOWN_MS = 120000
 const RemoteHealthContext = createContext(null)
 
@@ -13,6 +13,7 @@ function readConfig() {
     const saved = JSON.parse(localStorage.getItem(CONFIG_KEY) || '{}')
     return {
       endpointUrl: typeof saved?.endpointUrl === 'string' ? saved.endpointUrl : '',
+      bearerToken: typeof saved?.bearerToken === 'string' ? saved.bearerToken : '',
       autoSyncOnLaunch: saved?.autoSyncOnLaunch === true,
     }
   } catch {
@@ -50,6 +51,7 @@ export function RemoteHealthProvider({ children }) {
   const refresh = useCallback(async (automatic = false) => {
     const current = configRef.current
     const endpointUrl = current.endpointUrl.trim()
+    const bearerToken = (typeof current.bearerToken === 'string' ? current.bearerToken : '').trim()
     if (inFlight.current || !endpointUrl) return
     if (automatic && (!current.autoSyncOnLaunch || Date.now() - lastAttempt.current < COOLDOWN_MS)) return
     const requestGeneration = generation.current
@@ -57,7 +59,7 @@ export function RemoteHealthProvider({ children }) {
     lastAttempt.current = Date.now()
     setSync((previous) => ({ ...previous, status: 'syncing', error: '' }))
     try {
-      const raw = await loadRemoteHealthJson({ endpointUrl })
+      const raw = await loadRemoteHealthJson({ endpointUrl, bearerToken })
       const parsed = parseHealthImport(raw)
       mergeHealthImport(stateRef.current, parsed)
       if (requestGeneration !== generation.current) return

@@ -35,6 +35,13 @@ export default function AppleHealthSheet({ open, onClose }) {
           <input type="text" inputMode="url" className="field w-full" value={config.endpointUrl}
             placeholder="https://…" onChange={(e) => updateConfig({ endpointUrl: e.target.value })} />
         </label>
+        <label className="flex flex-col gap-1 text-sm font-semibold t1">Clé d’accès (READ_TOKEN)
+          <input type="password" autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false}
+            className="field w-full" value={config.bearerToken ?? ''}
+            placeholder="Colle ton READ_TOKEN (sans Bearer)"
+            onChange={(e) => updateConfig({ bearerToken: e.target.value })} />
+          <span className="text-xs font-normal t2">Stockée uniquement dans ce navigateur (jamais dans le code).</span>
+        </label>
         <label className="flex min-h-[44px] items-center justify-between gap-3 text-sm font-semibold t1">
           Actualiser à l’ouverture
           <input type="checkbox" role="switch" className="h-5 w-5" checked={config.autoSyncOnLaunch}
@@ -74,4 +81,3 @@ export default function AppleHealthSheet({ open, onClose }) {
     </div>
   </GlassSheet>
 }
-

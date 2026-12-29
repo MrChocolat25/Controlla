@@ -5,6 +5,7 @@ import { TABS, useUI } from '../../context/UIContext.jsx'
 import { useNow, useViewport } from '../../lib/hooks.js'
 import { pad } from '../../lib/format.js'
 import { suggestMeal } from '../../lib/health.js'
+import { HEALTH_ENABLED, isTabEnabled } from '../../config/features.js'
 import FloatingTabBar from '../glass/FloatingTabBar.jsx'
 import AppHeader from './AppHeader.jsx'
 import ToastHost from './ToastHost.jsx'
@@ -89,7 +90,8 @@ export default function AppShell() {
 
   const framed = vp.desktop && phoneFrame
   const scale = framed ? Math.min(1, (vp.h - 40) / 876) : 1
-  const Screen = SCREENS[tab]
+  const activeTab = isTabEnabled(tab) && SCREENS[tab] ? tab : 'finance'
+  const Screen = SCREENS[activeTab]
 
   const screen = (
     <div
@@ -102,26 +104,26 @@ export default function AppShell() {
       }}
     >
       <main ref={scroller} className="no-scrollbar absolute inset-0 overflow-y-auto overflow-x-hidden overscroll-contain" onScroll={(e) => setScrolled(e.currentTarget.scrollTop > 6)}>
-        <div key={tab} id="app-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="fade-up relative px-4" style={{ paddingTop: 'calc(var(--safe-top) + 72px)', paddingBottom: 'calc(var(--safe-bottom) + 110px)' }}>
+        <div key={activeTab} id="app-panel" role="tabpanel" aria-labelledby={`tab-${activeTab}`} className="fade-up relative px-4" style={{ paddingTop: 'calc(var(--safe-top) + 72px)', paddingBottom: 'calc(var(--safe-bottom) + 110px)' }}>
           <Orbs />
           <Suspense fallback={<TabSkeleton />}><Screen /></Suspense>
         </div>
       </main>
 
-      <AppHeader tab={tab} scrolled={scrolled} resolvedTheme={resolved} onToggleTheme={toggleTheme} />
+      <AppHeader tab={activeTab} scrolled={scrolled} resolvedTheme={resolved} onToggleTheme={toggleTheme} />
       {offline && (
         <div className="fade-up glass-bar absolute left-1/2 z-20 flex -translate-x-1/2 items-center gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] font-semibold t1" data-scrolled="true" style={{ top: 'calc(var(--safe-top) + 64px)', boxShadow: 'var(--shadow)' }}>
           <WifiOff size={13} aria-hidden /> Hors ligne · données en cache local
         </div>
       )}
-      {tab === 'health' && !healthPage && (
+      {HEALTH_ENABLED && activeTab === 'health' && !healthPage && (
         <button type="button" className="glass-bar press absolute right-4 z-20 flex min-h-[44px] items-center gap-1.5 rounded-full px-4 text-[14.5px] font-bold" data-scrolled="true" style={{ bottom: 'calc(var(--safe-bottom) + 90px)', boxShadow: 'var(--shadow)', color: 'var(--accent)' }}
           onClick={() => openModal('addFood', { meal: suggestMeal() })} aria-label="Ajouter un repas">
           <Plus size={18} strokeWidth={2.6} aria-hidden />Repas
         </button>
       )}
-      <FloatingTabBar tabs={TABS} value={tab} onChange={(t) => (t === tab && t === 'health' ? setHealthPage(null) : setTab(t))} scrolled={scrolled} />
-      <RestEngine />
+      <FloatingTabBar tabs={TABS} value={activeTab} onChange={(t) => (t === activeTab && t === 'health' ? setHealthPage(null) : setTab(t))} scrolled={scrolled} />
+      {HEALTH_ENABLED && <RestEngine />}
       <ModalHost />
       {!state.onboardingDone && <OnboardingSheet />}
       <ToastHost />

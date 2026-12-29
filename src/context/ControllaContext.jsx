@@ -6,6 +6,7 @@
  * Les actions appellent le dataAdapter en "fire and forget" (mise à jour optimiste).
  */
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { HEALTH_ENABLED } from '../config/features.js'
 import { createDemoState, createInitialState, ROUTINES } from '../data/mockData.js'
 import * as api from '../services/dataAdapter.js'
 import { clamp, round1, todayISO, uid } from '../lib/format.js'
@@ -40,7 +41,7 @@ function loadState() {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (!raw) return fresh
     const merged = migrateState(JSON.parse(raw), fresh, todayISO())
-    return rolloverState(merged, todayISO(), { hour: new Date().getHours() })
+    return HEALTH_ENABLED ? rolloverState(merged, todayISO(), { hour: new Date().getHours() }) : merged
   } catch {
     return fresh
   }
@@ -63,12 +64,14 @@ export function ControllaProvider({ children }) {
 
   // Meilleure série : mise à jour dès que la série en cours la dépasse
   useEffect(() => {
+    if (!HEALTH_ENABLED) return
     const cur = foodStreakInfo(state).current
     if (cur > (state.bestFoodStreak || 0)) setState((s) => ({ ...s, bestFoodStreak: cur }))
   }, [state.meals.length, state.foodHistory, state.bestFoodStreak])
 
   // Passage de jour si l'application reste ouverte (ou revient au premier plan) après minuit
   useEffect(() => {
+    if (!HEALTH_ENABLED) return
     const check = () => setState((s) => (s.lastActiveDate < todayISO() ? rolloverState(s, todayISO(), { hour: new Date().getHours() }) : s))
     const id = setInterval(check, 60000)
     document.addEventListener('visibilitychange', check)

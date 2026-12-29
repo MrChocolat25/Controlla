@@ -1,3 +1,4 @@
+import { HEALTH_ENABLED } from '../../config/features.js'
 import AgendaSection from './orga/AgendaSection.jsx'
 import WorkoutCard from './orga/WorkoutCard.jsx'
 import TasksSection from './orga/TasksSection.jsx'
@@ -8,7 +9,7 @@ export default function OrgaTab() {
   return (
     <div className="flex flex-col gap-4">
       <AgendaSection />
-      <WorkoutCard />
+      {HEALTH_ENABLED && <WorkoutCard />}
       <TasksSection />
       <MailsSection />
     </div>

@@ -6,6 +6,7 @@ import { IconButton } from '../glass/GlassButton.jsx'
 import { useUI } from '../../context/UIContext.jsx'
 import { useControlla } from '../../context/ControllaContext.jsx'
 import { foodStreakInfo } from '../../lib/health.js'
+import { HEALTH_ENABLED } from '../../config/features.js'
 
 /**
  * Header compact en verre. Vue normale : date, titre, pastille Sandbox, bascule thème.
@@ -14,12 +15,12 @@ import { foodStreakInfo } from '../../lib/health.js'
 export default function AppHeader({ tab, scrolled, resolvedTheme, onToggleTheme }) {
   const { healthPage, setHealthPage, openModal } = useUI()
   const { state } = useControlla()
-  const streak = foodStreakInfo(state)
-  const streakBtn = <button type="button" className="streak-badge flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 px-2 tabular-nums" data-done={streak.todayDone}
+  const streak = HEALTH_ENABLED && tab === 'health' ? foodStreakInfo(state) : null
+  const streakBtn = streak && <button type="button" className="streak-badge flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 px-2 tabular-nums" data-done={streak.todayDone}
     aria-label={`Série alimentaire : ${streak.current} jours, ouvrir le détail`} onClick={() => openModal('streak')}>
     <Flame size={18} aria-hidden /><span className="text-[14px] font-bold">{streak.current}j</span>
   </button>
-  const sub = tab === 'health' && healthPage
+  const sub = HEALTH_ENABLED && tab === 'health' && healthPage
   const themeBtn = <IconButton small icon={resolvedTheme === 'dark' ? Sun : Moon} label={resolvedTheme === 'dark' ? 'Passer en thème clair' : 'Passer en thème sombre'} onClick={onToggleTheme} />
 
   return (

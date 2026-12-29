@@ -1,14 +1,16 @@
 /** UIContext — état éphémère (non persisté) : onglet actif, scroll, toasts, modale ouverte. */
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react'
 import { uid } from '../lib/format.js'
+import { HEALTH_ENABLED, isTabEnabled, isModalEnabled, visibleTabs } from '../config/features.js'
 
 const Ctx = createContext(null)
 export const useUI = () => useContext(Ctx)
 
-export const TABS = ['health', 'devices', 'finance', 'orga', 'cockpit']
+export const TABS = visibleTabs(['health', 'devices', 'finance', 'orga', 'cockpit'])
 
 export function UIProvider({ children }) {
-  const [tab, setTab] = useState('health')
+  const [tab, setTabState] = useState(HEALTH_ENABLED ? 'health' : 'finance')
+  const setTab = useCallback((next) => { if (isTabEnabled(next)) setTabState(next) }, [])
   const [scrolled, setScrolled] = useState(false)
   const [toasts, setToasts] = useState([])
   const [modal, setModal] = useState(null) // { name, props }
@@ -33,7 +35,7 @@ export function UIProvider({ children }) {
     [dismissToast],
   )
 
-  const openModal = useCallback((name, props = {}) => setModal({ name, props }), [])
+  const openModal = useCallback((name, props = {}) => { if (isModalEnabled(name)) setModal({ name, props }) }, [])
   const closeModal = useCallback(() => setModal(null), [])
 
   const value = useMemo(

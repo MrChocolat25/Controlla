@@ -1,5 +1,6 @@
 import { Suspense, lazy, useRef } from 'react'
 import { useUI } from '../../context/UIContext.jsx'
+import { isModalEnabled } from '../../config/features.js'
 
 // Feuilles modales chargées à la demande
 const loaders = {
@@ -18,7 +19,7 @@ const loaders = {
 }
 const MODALS = Object.fromEntries(Object.entries(loaders).map(([k, l]) => [k, lazy(l)]))
 /** Précharge toutes les feuilles (appelé quand le navigateur est au repos). */
-export const prefetchModals = () => Object.values(loaders).forEach((l) => l())
+export const prefetchModals = () => Object.entries(loaders).filter(([name]) => isModalEnabled(name)).forEach(([, load]) => load())
 
 /** Affiche la modale courante ; garde le dernier contenu monté pendant l'animation de fermeture. */
 export default function ModalHost() {
@@ -30,7 +31,7 @@ export default function ModalHost() {
     last.current = modal
   }
   const m = modal || last.current
-  if (!m) return null
+  if (!m || !isModalEnabled(m.name)) return null
   const Comp = MODALS[m.name]
   return <Suspense fallback={null}><Comp key={seq.current} open={!!modal} onClose={closeModal} {...m.props} /></Suspense>
 }

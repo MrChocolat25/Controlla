@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { HEALTH_ENABLED } from '../../config/features.js'
 import { Download, FlaskConical, Upload } from 'lucide-react'
 import GlassSheet from '../glass/GlassSheet.jsx'
 import GlassButton from '../glass/GlassButton.jsx'
@@ -26,7 +27,7 @@ export default function OnboardingSheet() {
   const [error, setError] = useState(''), [demo, setDemo] = useState(false)
   const legacy = legacyBackup()
   const n = (v) => Number(v.replace(',', '.'))
-  const any = !!(weight || height || age || sex)
+  const any = HEALTH_ENABLED && !!(weight || height || age || sex)
   const valid = !any || (n(weight) >= 30 && n(weight) <= 250 && n(height) >= 120 && n(height) <= 230 && n(age) >= 12 && n(age) <= 100 && !!sex)
   const start = () => {
     if (!valid) { setError('Complète les quatre données santé ou laisse-les vides.'); return }
@@ -35,19 +36,19 @@ export default function OnboardingSheet() {
   return <GlassSheet open onClose={() => actions.finishOnboarding()} title="Bienvenue dans Controlla" subtitle="Configure ton espace local" footer={<GlassButton variant="primary" className="w-full" onClick={start}>Commencer</GlassButton>}>
     <div className="flex flex-col gap-3">
       <Field label="Prénom ou pseudo"><input className="field" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ton prénom" /></Field>
-      <p className="text-sm t2">Les données santé sont facultatives. Elles servent à calculer tes objectifs.</p>
+      {HEALTH_ENABLED && <><p className="text-sm t2">Les données santé sont facultatives. Elles servent à calculer tes objectifs.</p>
       <div className="grid grid-cols-3 gap-2">
         <Field label="Poids (kg)"><input className="field" inputMode="decimal" value={weight} onChange={(e) => setWeight(e.target.value)} /></Field>
         <Field label="Taille (cm)"><input className="field" inputMode="numeric" value={height} onChange={(e) => setHeight(e.target.value)} /></Field>
         <Field label="Âge"><input className="field" inputMode="numeric" value={age} onChange={(e) => setAge(e.target.value)} /></Field>
       </div>
-      <Field label="Sexe pour le calcul"><select className="field" value={sex} onChange={(e) => setSex(e.target.value)}><option value="">Non renseigné</option><option value="male">Homme</option><option value="female">Femme</option></select></Field>
+      <Field label="Sexe pour le calcul"><select className="field" value={sex} onChange={(e) => setSex(e.target.value)}><option value="">Non renseigné</option><option value="male">Homme</option><option value="female">Femme</option></select></Field></>}
       {error && <p role="status" aria-live="polite" className="text-sm t2">{error}</p>}
       <GlassButton onClick={() => actions.finishOnboarding()}>Passer pour l’instant</GlassButton>
       <BackupImport onBackup={(data) => { if (!actions.importBackup(data)) setError('Sauvegarde invalide.') }} onError={setError} />
       {legacy && <button className="chip !min-h-[44px]" onClick={() => { if (!actions.importBackup(legacy)) setError('Anciennes données illisibles.') }}><Download size={16} />Importer mes anciennes données locales</button>}
-      <GlassButton icon={FlaskConical} onClick={() => setDemo(!demo)}>{demo ? 'Annuler la démo' : 'Essayer avec des données de démo'}</GlassButton>
-      {demo && <div className="inset p-3"><p className="text-sm t2">Charger les données fictives de démonstration ?</p><GlassButton onClick={actions.loadDemo}>Confirmer la démo</GlassButton></div>}
+      {HEALTH_ENABLED && <><GlassButton icon={FlaskConical} onClick={() => setDemo(!demo)}>{demo ? 'Annuler la démo' : 'Essayer avec des données de démo'}</GlassButton>
+      {demo && <div className="inset p-3"><p className="text-sm t2">Charger les données fictives de démonstration ?</p><GlassButton onClick={actions.loadDemo}>Confirmer la démo</GlassButton></div>}</>}
     </div>
   </GlassSheet>
 }

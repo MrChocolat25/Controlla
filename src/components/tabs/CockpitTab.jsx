@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { HEALTH_ENABLED, isConnectorEnabled } from '../../config/features.js'
 import { MapPin, SkipForward, Wallet, CalendarClock, Calendar, CalendarDays, Car, Check, Download, Flame, ListChecks, Mail, Monitor, Moon, Palette, Plug, RotateCcw, ScanBarcode, Scale, Sun, WifiOff, Watch, Zap, House, Loader2, FlaskConical } from 'lucide-react'
 import GlassCard from '../glass/GlassCard.jsx'
 import GlassButton from '../glass/GlassButton.jsx'
@@ -41,14 +42,15 @@ export default function CockpitTab() {
   const [confirmDemo, setConfirmDemo] = useState(false)
   const [backup, setBackup] = useState(null)
   const [offActions, setOffActions] = useState(false)
-  const [offMeta, setOffMeta] = useState(getOffCacheMetadata)
+  const [offMeta, setOffMeta] = useState(() => HEALTH_ENABLED ? getOffCacheMetadata() : null)
   useEffect(() => {
+    if (!HEALTH_ENABLED) return
     const update = () => setOffMeta(getOffCacheMetadata())
     window.addEventListener('controlla-off-cache', update)
     return () => window.removeEventListener('controlla-off-cache', update)
   }, [])
   const { theme, glass, accent, offline } = state.settings
-  const b = computeBudget(state)
+  const b = HEALTH_ENABLED ? computeBudget(state) : null
   const favCount = state.favorites.length
   const fin = financeSummary(state.finance, now)
   const due = nextDue(state.finance, now)
@@ -79,7 +81,7 @@ export default function CockpitTab() {
     <div className="flex flex-col gap-4">
       {/* A. Vue globale 2x2 */}
       <div className="grid grid-cols-2 gap-3">
-        <Tile icon={Flame} color="var(--c-good)" label="Calories restantes" value={fmt(b.remaining)} unit="kcal" sub={`${fmt(b.eaten)} mangées`} onClick={() => { setHealthPage('calories'); setTab('health') }} />
+        {HEALTH_ENABLED && <Tile icon={Flame} color="var(--c-good)" label="Calories restantes" value={fmt(b.remaining)} unit="kcal" sub={`${fmt(b.eaten)} mangées`} onClick={() => { setHealthPage('calories'); setTab('health') }} />}
         <Tile icon={Car} color="var(--c-ev)" label="Voiture" value={fmt(state.roole.month.km, 0)} unit="km" sub={`ce mois · ${favCount} favori${favCount > 1 ? 's' : ''}`} onClick={() => setTab('devices')} />
         <Tile icon={ListChecks} color="var(--accent)" label="Tâches restantes" value={todo} sub={todo ? 'à faire aujourd\u2019hui' : 'Tout est fait'} onClick={() => setTab('orga')} />
         <Tile icon={CalendarClock} color="var(--c-sleep)" label="Prochain RDV" value={nextInfo.value} sub={nextInfo.sub} onClick={() => setTab('orga')} />
@@ -126,7 +128,7 @@ export default function CockpitTab() {
       <GlassCard className="p-5">
         <SectionHeader title="Connecteurs API" icon={Plug} color="var(--c-ev)" sub="Sources futures · touche pour synchroniser" />
         <ul className="flex flex-col">
-          {state.connectors.map((c) => {
+          {state.connectors.filter((c) => isConnectorEnabled(c.id)).map((c) => {
             const Icon = ICONS[c.icon] || Plug
             if (c.id === 'apple-watch') return <li key={c.id} className="border-b" style={{ borderColor: 'var(--sep)' }}>
               <button type="button" className="flex min-h-[60px] w-full items-center gap-3 py-2 text-left" onClick={() => openModal('appleHealth')}>
@@ -174,9 +176,9 @@ export default function CockpitTab() {
       <GlassCard className="p-5">
         <SectionHeader title="Données locales" icon={FlaskConical} color="var(--c-warn)" />
         <div className="flex flex-col gap-2.5">
-          <GlassButton icon={FlaskConical} onClick={() => setConfirmDemo(true)}>Charger les données de démo</GlassButton>
+          {HEALTH_ENABLED && <GlassButton icon={FlaskConical} onClick={() => setConfirmDemo(true)}>Charger les données de démo</GlassButton>}
           <BackupImport onBackup={setBackup} onError={toast} />
-          {state.demoMode && <><GlassButton icon={Zap} onClick={() => { actions.simulateActiveDay(); toast('Journée active simulée : +450 kcal · +4 200 pas') }}>Simuler journée active (+450 kcal / +4 200 pas)</GlassButton>
+          {HEALTH_ENABLED && state.demoMode && <><GlassButton icon={Zap} onClick={() => { actions.simulateActiveDay(); toast('Journée active simulée : +450 kcal · +4 200 pas') }}>Simuler journée active (+450 kcal / +4 200 pas)</GlassButton>
           <GlassButton variant="ghost" size="sm" icon={SkipForward} onClick={() => { actions.simulateNextDay(); toast('Jour suivant simulé : historiques et série mis à jour') }}>Simuler le jour suivant</GlassButton></>}
           <GlassButton icon={Download} onClick={() => openModal('export')}>Exporter l'état (JSON)</GlassButton>
           <GlassButton variant="danger" icon={RotateCcw} onClick={() => setConfirmReset(true)}>Réinitialiser le Sandbox</GlassButton>

@@ -1,6 +1,6 @@
 // Migration et fusion défensive de l'état sauvegardé (v1 à v4 -> v4). Fonctions pures, testables sans navigateur.
 import { addDays, uid } from './format.js'
-import { emptyBudget, parseBudgetJson } from './budget.js'
+import { recoverBudgetFinance } from './financeImport.js'
 import { GOALS, kcalToWeekly } from './health.js'
 import { normalizeFoodPrep } from './foodPrep.js'
 import { migrateUsage, recordUsage } from './foodUsage.js'
@@ -52,13 +52,12 @@ export function migrateState(saved, fresh, today) {
   }
 
   const merged = mergeDefensive(fresh, saved)
-  // Les anciennes sauvegardes ne contiennent pas encore de budget mensuel.
-  if (saved.budget) {
-    try {
-      const parsed = parseBudgetJson(saved.budget)
-      merged.budget = parsed.type === 'backup' ? parsed.budget : emptyBudget()
-    } catch { merged.budget = saved.budget }
-  } else merged.budget = emptyBudget()
+  if (isObj(saved.budget)) {
+    merged.budget = saved.budget
+    merged.finance = recoverBudgetFinance(saved, today.slice(0, 7))
+    merged.financeBudgetMigrated = saved.financeBudgetMigrated === true ||
+      (Array.isArray(saved.budget.versions) && saved.budget.versions.some((v) => typeof v?.fromMonth === 'string' && v.fromMonth <= today.slice(0, 7)))
+  }
   merged.lastActiveDate = lastActive
   merged.activeEnergySource = ['auto', 'watch', 'manual'].includes(saved.activeEnergySource) ? saved.activeEnergySource : 'auto'
   merged.healthSync = { date: saved.healthSync?.date ?? null, dailyActiveKcal: Number.isFinite(saved.healthSync?.dailyActiveKcal) ? saved.healthSync.dailyActiveKcal : null, lastImport: saved.healthSync?.lastImport ?? null, days: isObj(saved.healthSync?.days) ? saved.healthSync.days : {} }

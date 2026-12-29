@@ -10,9 +10,8 @@ import { SectionHeader } from '../ui/bits.jsx'
 import { useControlla } from '../../context/ControllaContext.jsx'
 import { useUI } from '../../context/UIContext.jsx'
 import { computeBudget } from '../../lib/health.js'
-import { financeSummary, monthKey, nextDue, trialDaysLeft, trialTone } from '../../lib/finance.js'
+import { financeSummary, nextDue, trialDaysLeft, trialTone } from '../../lib/finance.js'
 import { euro } from './finance/RowShell.jsx'
-import { budgetEuro, budgetSummary } from '../../lib/budget.js'
 import { useNow } from '../../lib/hooks.js'
 import { fmt, nowMinutes, timeAgo, toMin } from '../../lib/format.js'
 import { clearOffCache, getOffCacheMetadata, getProductByBarcode } from '../../services/dataAdapter.js'
@@ -54,8 +53,6 @@ export default function CockpitTab() {
   const b = HEALTH_ENABLED ? computeBudget(state) : null
   const favCount = state.favorites.length
   const fin = financeSummary(state.finance, now)
-  const currentMonth = monthKey(now)
-  const monthlyBudget = state.budget?.versions?.some((v) => v.fromMonth <= currentMonth) ? budgetSummary(state.budget, currentMonth) : null
   const due = nextDue(state.finance, now)
   const alertTrial = fin.soon[0]
   const alertDays = alertTrial ? trialDaysLeft(alertTrial, now) : 0
@@ -94,12 +91,12 @@ export default function CockpitTab() {
       <GlassCard onClick={() => setTab('finance')} className="flex items-center gap-3 p-4" aria-label="Finances : ouvrir">
         <span className="flex h-10 w-10 flex-none items-center justify-center rounded-xl" style={{ background: `color-mix(in srgb, ${alertTrial ? trialTone(alertDays) : 'var(--c-sleep)'} 18%, transparent)`, color: alertTrial ? trialTone(alertDays) : 'var(--c-sleep)' }}><Wallet size={20} aria-hidden /></span>
         <span className="min-w-0 flex-1">
-          <span className="block text-[12.5px] font-semibold t2">{monthlyBudget ? 'Budget du mois' : alertTrial ? 'Essai gratuit à surveiller' : 'Prochaine échéance'}</span>
+          <span className="block text-[12.5px] font-semibold t2">{alertTrial ? 'Essai gratuit à surveiller' : 'Prochaine échéance'}</span>
           <span className="block truncate text-[15.5px] font-bold t1">
-            {monthlyBudget ? 'Reste prévisionnel · ' + budgetEuro(monthlyBudget.remaining) : alertTrial ? `${alertTrial.name} · ${alertDays <= 0 ? "aujourd'hui" : `J-${alertDays}`} · ${euro(alertTrial.amount)}` : due ? `${due.item.name} · ${due.date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} · ${euro(due.item.amount)}` : 'Tout est payé ce mois'}
+            {alertTrial ? `${alertTrial.name} · ${alertDays <= 0 ? "aujourd'hui" : `J-${alertDays}`} · ${euro(alertTrial.amount)}` : due ? `${due.item.name} · ${due.date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} · ${euro(due.item.amount)}` : 'Tout est payé ce mois'}
           </span>
         </span>
-        {!monthlyBudget && <span className="flex-none text-right text-[12px] font-semibold t3">Reste<br /><b className="text-[14px] t1">{euro(fin.remaining)}</b></span>}
+        <span className="flex-none text-right text-[12px] font-semibold t3">Reste<br /><b className="text-[14px] t1">{euro(fin.remaining)}</b></span>
       </GlassCard>
 
       {/* B. Personnalisation */}

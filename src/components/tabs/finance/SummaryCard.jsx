@@ -1,4 +1,4 @@
-import { AlertTriangle, ChevronRight, Plus } from 'lucide-react'
+import { AlertTriangle, ChevronRight, Download, Plus, Upload } from 'lucide-react'
 import GlassCard from '../../glass/GlassCard.jsx'
 import GlassButton from '../../glass/GlassButton.jsx'
 import { Meter } from '../../ui/bits.jsx'
@@ -16,17 +16,31 @@ export default function SummaryCard({ onAlert }) {
   const first = s.soon[0]
   const days = first ? trialDaysLeft(first, now) : 0
   const tone = first ? trialTone(days) : 'var(--c-warn)'
+  const extended = state.finance.some((i) => ['income', 'variable', 'annual', 'oneoff'].includes(i.kind))
+  const exportFinance = () => {
+    const blob = new Blob([JSON.stringify({ schemaVersion: 1, finance: state.finance }, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'controlla-finance.json'
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
 
   return (
     <GlassCard className="p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="cap">Charges fixes mensuelles</p>
+          <p className="cap">{extended ? 'Dépenses mensuelles' : 'Charges fixes mensuelles'}</p>
           <p className="big-num mt-1.5 text-[38px] t1">{euro(s.total)}</p>
         </div>
         <GlassButton size="sm" variant="primary" icon={Plus} onClick={() => openModal('finance', {})}>Ajouter</GlassButton>
       </div>
-      <p className="mt-1 text-[12.5px] t3">Loyer + abonnements actifs ramenés au mois</p>
+      <p className="mt-1 text-[12.5px] t3">{extended ? 'Charges, abonnements et dépenses du mois' : 'Loyer + abonnements actifs ramenés au mois'}</p>
+      {extended && <div className="mt-3 flex flex-wrap justify-between gap-2 text-[13px] t2">
+        <span>Revenus <b className="t1">{euro(s.income)}</b></span>
+        <span>Disponible prévu <b className="t1">{euro(s.available)}</b></span>
+      </div>}
 
       <div className="mt-4"><Meter value={s.paid} max={s.total} color="var(--c-good)" /></div>
       <div className="mt-2 flex justify-between text-[13px]">
@@ -34,6 +48,10 @@ export default function SummaryCard({ onAlert }) {
         <span className="t2">Reste <b className="text-[15px] t1">{euro(s.remaining)}</b></span>
       </div>
       {s.afterTrials > 0 && <p className="mt-2 text-[12.5px] t3">Si aucun essai n'est annulé : +{euro(s.afterTrials)} / mois</p>}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <GlassButton size="sm" variant="ghost" icon={Upload} onClick={() => openModal('financeImport')}>Importer JSON</GlassButton>
+        <GlassButton size="sm" variant="ghost" icon={Download} onClick={exportFinance}>Exporter JSON</GlassButton>
+      </div>
 
       {first && (
         <button type="button" className="press mt-4 flex min-h-[52px] w-full items-center gap-3 rounded-2xl p-3 text-left" onClick={onAlert}

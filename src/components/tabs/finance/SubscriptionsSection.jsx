@@ -10,9 +10,9 @@ import RowShell, { euro } from './RowShell.jsx'
 export default function SubscriptionsSection() {
   const { state, actions } = useControlla()
   const now = new Date()
-  const items = state.finance.filter((i) => i.kind === 'sub').sort((a, b) => nextCharge(a, now) - nextCharge(b, now))
+  const items = state.finance.filter((i) => i.kind === 'sub').sort((a, b) => (nextCharge(a, now)?.getTime() ?? Infinity) - (nextCharge(b, now)?.getTime() ?? Infinity))
   const total = items.filter((i) => i.active).reduce((a, i) => a + monthlyEq(i), 0)
-  const dateFmt = (d) => d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
+  const dateFmt = (d) => d ? d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : 'Date non renseignée'
 
   return (
     <GlassCard className="p-5">

@@ -16,7 +16,7 @@ import { mergeHealthSnapshot, mergeHealthImport } from '../lib/healthImport.js'
 import { rolloverState, simulateNextDay } from '../lib/rollover.js'
 import { activeFromProgram, programFromSession, sessionKcal, setStats, templateFromActive } from '../lib/sport.js'
 import { monthKey } from '../lib/finance.js'
-import { emptyBudget } from '../lib/budget.js'
+import { mergeFinanceRows } from '../lib/financeImport.js'
 import { foodKey, recordUsage } from '../lib/foodUsage.js'
 import { normalizeFoodPrep, withPrep } from '../lib/foodPrep.js'
 
@@ -40,8 +40,9 @@ function loadState() {
   const fresh = createInitialState()
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return fresh
-    const merged = migrateState(JSON.parse(raw), fresh, todayISO())
+    const saved = raw ? JSON.parse(raw) : legacyBackup()
+    if (!saved) return fresh
+    const merged = migrateState(saved, fresh, todayISO())
     return HEALTH_ENABLED ? rolloverState(merged, todayISO(), { hour: new Date().getHours() }) : merged
   } catch {
     return fresh
@@ -88,7 +89,7 @@ export function ControllaProvider({ children }) {
       setEnergySource: (source) => { if (['auto', 'watch', 'manual'].includes(source)) up((s) => ({ ...s, activeEnergySource: source })) },
       toggleSessionEnergy: (id, enabled) => up((s) => ({ ...s, sport: { ...s.sport, sessions: s.sport.sessions.map((x) => x.id === id ? { ...x, addToDailyEnergy: enabled } : x) } })),
       finishOnboarding: (profile = {}) => up((s) => ({ ...s, profile: { ...s.profile, ...profile }, onboardingDone: true })),
-      loadDemo: () => up((s) => ({ ...createDemoState(), settings: s.settings, budget: s.budget || emptyBudget() })),
+      loadDemo: () => up((s) => ({ ...createDemoState(), settings: s.settings })),
       importBackup: (backup) => { const prepared = prepareBackup(backup); if (!prepared) return false; up(() => prepared); return true },
       /* ---------- Réglages ---------- */
       setSetting: (key, value) => up((s) => ({ ...s, settings: { ...s.settings, [key]: value } })),
@@ -277,7 +278,7 @@ export function ControllaProvider({ children }) {
         up((s) => ({ ...s, stations: s.stations.map((st) => ({ ...st, connectors: st.connectors.map((c) => ({ ...c, free: Math.floor(Math.random() * (c.total + 1)) })) })) })),
 
       /* ---------- Finances ---------- */
-      changeBudget: (update) => up((s) => ({ ...s, budget: update(s.budget || emptyBudget()) })),
+      importFinance: (rows, mode) => up((s) => ({ ...s, finance: mergeFinanceRows(s.finance, rows, mode) })),
       addFinance: (item) => up((s) => ({ ...s, finance: [{ ...item, id: uid() }, ...s.finance] })),
       updateFinance: (id, patch) => up((s) => ({ ...s, finance: s.finance.map((i) => (i.id === id ? { ...i, ...patch } : i)) })),
       removeFinance: (id) => up((s) => ({ ...s, finance: s.finance.filter((i) => i.id !== id) })),
@@ -306,7 +307,7 @@ export function ControllaProvider({ children }) {
           healthSync: { ...s.healthSync, date, dailyActiveKcal: activeKcal, days: { ...s.healthSync?.days, [date]: { ...s.healthSync?.days?.[date], date, activeKcal } } } }
       }),
       simulateNextDay: () => up((s) => simulateNextDay(s, todayISO(), new Date().getHours())),
-      resetSandbox: () => up((s) => ({ ...createInitialState(), settings: s.settings, budget: s.budget || emptyBudget() })),
+      resetSandbox: () => up((s) => ({ ...createInitialState(), settings: s.settings })),
     }
   }, [])
 

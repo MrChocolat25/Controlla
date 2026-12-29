@@ -231,7 +231,6 @@ export function createInitialState() {
   const demo = createDemoState()
   return {
     ...demo, demoMode: false, onboardingDone: false,
-    budget: { schemaVersion: 1, currency: 'EUR', versions: [], months: {} },
     activeEnergySource: 'auto', healthSync: { date: null, dailyActiveKcal: null, days: {}, lastImport: null },
     profile: { ...demo.profile, displayName: '', sex: null, age: 0, heightCm: 0, weightKg: 0, streakDays: 0 },
     foodHistory: [], bestFoodStreak: 0, savedMeals: [], foodUsage: [], favoriteFoods: [], favoriteFoodItems: [],

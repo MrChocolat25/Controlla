@@ -11,6 +11,7 @@ import { detectPrepState, normalizeFoodPrep } from '../lib/foodPrep.js'
 import { recordUsage } from '../lib/foodUsage.js'
 import { normalizeProduct } from '../lib/openFoodFacts.js'
 import { emptySavings } from '../lib/savings.js'
+import { emptyOrga } from '../lib/orga.js'
 
 // PRNG déterministe pour des séries réalistes mais stables
 function rng(seed) {
@@ -192,6 +193,7 @@ export function createDemoState() {
     favorites: ['st1', 'st4'],
     finance: buildFinance(),
     savings: emptySavings(),
+    orga: emptyOrga(),
     agenda: buildAgenda(),
     // Séance prévue aujourd'hui : référence unique vers un programme Sport (null = jour de repos)
     plannedWorkout: { programId: 'p1' },

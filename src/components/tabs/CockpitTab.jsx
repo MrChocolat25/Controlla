@@ -13,7 +13,8 @@ import { computeBudget } from '../../lib/health.js'
 import { financeSummary, nextDue, trialDaysLeft, trialTone } from '../../lib/finance.js'
 import { euro } from './finance/RowShell.jsx'
 import { useNow } from '../../lib/hooks.js'
-import { fmt, nowMinutes, timeAgo, toMin } from '../../lib/format.js'
+import { fmt, timeAgo, todayISO } from '../../lib/format.js'
+import { nextPlanningEvent } from '../../lib/orga.js'
 import { clearOffCache, getOffCacheMetadata, getProductByBarcode } from '../../services/dataAdapter.js'
 import { BackupImport } from '../modals/OnboardingSheet.jsx'
 
@@ -57,10 +58,9 @@ export default function CockpitTab() {
   const alertTrial = fin.soon[0]
   const alertDays = alertTrial ? trialDaysLeft(alertTrial, now) : 0
   const todo = state.tasks.filter((t) => !t.done).length
-  const nm = nowMinutes(now)
-  const sorted = [...state.agenda].sort((a, c) => toMin(a.start) - toMin(c.start))
-  const next = sorted.find((e) => toMin(e.end) > nm)
-  const nextInfo = next ? { value: next.start, sub: `${toMin(next.start) <= nm ? 'En cours · ' : ''}${next.title}` } : { value: sorted[0]?.start ?? '—', sub: sorted[0] ? `Demain · ${sorted[0].title}` : 'Aucun RDV' }
+  const next = nextPlanningEvent(state.orga?.planning || [], now)
+  const nextInfo = next ? { value: next.startTime || 'Journée', sub: (next.occurrenceDate === todayISO(now) ? 'Aujourd’hui · ' : next.occurrenceDate + ' · ') + next.title }
+    : { value: '—', sub: 'Aucun événement' }
 
   const sync = async (c) => {
     if (offline) return toast('Hors ligne : synchronisation impossible')

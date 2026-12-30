@@ -3,6 +3,7 @@ import { addDays, uid } from './format.js'
 import { recoverBudgetFinance } from './financeImport.js'
 import { normalizeCumulativeRow, recoverVariableHistory } from './financeVariable.js'
 import { normalizeSavings } from './savings.js'
+import { migrateOrga } from './orga.js'
 import { GOALS, kcalToWeekly } from './health.js'
 import { normalizeFoodPrep } from './foodPrep.js'
 import { migrateUsage, recordUsage } from './foodUsage.js'
@@ -54,6 +55,7 @@ export function migrateState(saved, fresh, today) {
   }
 
   const merged = mergeDefensive(fresh, saved)
+  merged.orga = migrateOrga(saved, today)
   merged.savings = normalizeSavings(saved.savings)
   if (isObj(saved.budget)) {
     merged.budget = saved.budget

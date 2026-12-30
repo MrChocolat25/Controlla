@@ -18,6 +18,7 @@ import { activeFromProgram, programFromSession, sessionKcal, setStats, templateF
 import { togglePaymentOverride } from '../lib/finance.js'
 import { mergeFinanceRows } from '../lib/financeImport.js'
 import { mergeSavings, normalizeSavings, saveSavingsEntry } from '../lib/savings.js'
+import { changeApplicationStatus, mergeOrga, normalizeOrga, parseOrgaBackup, upsertOrga } from '../lib/orga.js'
 import { removeVariableTransaction, upsertVariableTransaction } from '../lib/financeVariable.js'
 import { foodKey, recordUsage } from '../lib/foodUsage.js'
 import { normalizeFoodPrep, withPrep } from '../lib/foodPrep.js'
@@ -35,7 +36,10 @@ export function legacyBackup() {
 }
 export function prepareBackup(saved) {
   if (!saved || typeof saved !== 'object' || Array.isArray(saved) || !saved.profile || !Array.isArray(saved.meals)) return null
-  try { return { ...migrateState(saved, createInitialState(), todayISO()), onboardingDone: true } } catch { return null }
+  try {
+    if (saved.orga != null) parseOrgaBackup(saved)
+    return { ...migrateState(saved, createInitialState(), todayISO()), onboardingDone: true }
+  } catch { return null }
 }
 
 function loadState() {
@@ -92,7 +96,12 @@ export function ControllaProvider({ children }) {
       toggleSessionEnergy: (id, enabled) => up((s) => ({ ...s, sport: { ...s.sport, sessions: s.sport.sessions.map((x) => x.id === id ? { ...x, addToDailyEnergy: enabled } : x) } })),
       finishOnboarding: (profile = {}) => up((s) => ({ ...s, profile: { ...s.profile, ...profile }, onboardingDone: true })),
       loadDemo: () => up((s) => ({ ...createDemoState(), settings: s.settings })),
-      importBackup: (backup) => { const prepared = prepareBackup(backup); if (!prepared) return false; up(() => prepared); return true },
+      importBackup: (backup) => {
+        const prepared = prepareBackup(backup)
+        if (!prepared) return false
+        up(s => ({ ...prepared, orga: backup.orga == null ? normalizeOrga(s.orga) : prepared.orga }))
+        return true
+      },
       /* ---------- Réglages ---------- */
       setSetting: (key, value) => up((s) => ({ ...s, settings: { ...s.settings, [key]: value } })),
 
@@ -184,7 +193,12 @@ export function ControllaProvider({ children }) {
       },
 
       /* ---------- Orga ---------- */
-      addEvent: (ev) => up((s) => ({ ...s, agenda: [...s.agenda, { id: uid(), color: 'blue', place: '', ...ev }] })),
+      addEvent: (ev) => {
+        const id = uid()
+        up(s => ({ ...s, agenda: [...s.agenda, { id, color: 'blue', place: '', ...ev }],
+          orga: upsertOrga(s.orga, 'planning', { id: 'legacy-' + id, title: ev.title, category: 'personal', date: todayISO(),
+            startTime: ev.start || null, endTime: ev.end || null, place: ev.place || '', note: '' }) }))
+      },
       removeEvent: (id) => up((s) => ({ ...s, agenda: s.agenda.filter((e) => e.id !== id) })),
       /** Séance prévue aujourd'hui : référence unique vers un programme Sport (null = jour de repos). */
       setPlannedWorkout: (programId) => up((s) => ({ ...s, plannedWorkout: { programId } })),
@@ -192,6 +206,18 @@ export function ControllaProvider({ children }) {
       toggleItem: (list, id) => up((s) => ({ ...s, [list]: s[list].map((i) => (i.id === id ? { ...i, done: !i.done } : i)) })),
       removeItem: (list, id) => up((s) => ({ ...s, [list]: s[list].filter((i) => i.id !== id) })),
       patchMail: (id, patch) => up((s) => ({ ...s, mails: s.mails.map((m) => (m.id === id ? { ...m, ...patch } : m)) })),
+
+      /* ---------- Orga : planning, cours et candidatures ---------- */
+      saveOrga: (kind, row) => up(s => ({ ...s, orga: upsertOrga(s.orga, kind, { ...row, id: row.id || uid() }) })),
+      removeOrga: (kind, id) => up(s => {
+        const orga = normalizeOrga(s.orga)
+        return Object.hasOwn(orga, kind) ? { ...s, orga: { ...orga, [kind]: orga[kind].filter(r => r.id !== id) } } : s
+      }),
+      setApplicationStatus: (id, status) => up(s => {
+        const orga = normalizeOrga(s.orga)
+        return { ...s, orga: { ...orga, applications: orga.applications.map(r => r.id === id ? changeApplicationStatus(r, status) : r) } }
+      }),
+      importOrga: (incoming, mode) => up(s => ({ ...s, orga: mergeOrga(s.orga, incoming, mode) })),
 
       /* ---------- Repas enregistrés (CRUD) ---------- */
       saveMeal: (meal) => up((s) => (s.savedMeals.some((m) => m.id === meal.id) ? { ...s, savedMeals: s.savedMeals.map((m) => (m.id === meal.id ? meal : m)) } : { ...s, savedMeals: [{ ...meal, id: meal.id || uid() }, ...s.savedMeals] })),

@@ -13,11 +13,11 @@ import PaymentScheduleFields, { readSchedule, schedulePatch, validSchedule } fro
 const MONTHS = Array.from({ length: 12 }, (_, i) => new Date(2025, i, 1).toLocaleDateString('fr-FR', { month: 'long' }))
 
 /** Formulaire existant pour chaque ligne individuelle de Finance. */
-export default function FinanceSheet({ open, onClose, item }) {
+export default function FinanceSheet({ open, onClose, item, initialKind }) {
   const { actions } = useControlla()
   const { toast } = useUI()
   const editing = !!item
-  const [kind, setKind] = useState(item?.kind || 'sub')
+  const [kind, setKind] = useState(item?.kind || initialKind || 'sub')
   const [name, setName] = useState(item?.name || '')
   const [amount, setAmount] = useState(item?.amount == null ? '' : String(item.amount))
   const [cycle, setCycle] = useState(item?.cycle || 'monthly')
@@ -28,11 +28,11 @@ export default function FinanceSheet({ open, onClose, item }) {
   const [active, setActive] = useState(item?.active !== false)
   const [endDate, setEndDate] = useState(item?.endDate || addDays(todayISO(), 7))
   const [schedule, setSchedule] = useState(() => readSchedule(item))
-  const scheduledKind = ['fixed', 'variable', 'oneoff'].includes(kind)
+  const scheduledKind = ['fixed', 'oneoff'].includes(kind)
   const amt = parseFinanceAmount(amount)
   const d = day === '' ? null : Number(day)
   const validDay = d == null || (Number.isInteger(d) && d >= 1 && d <= 31)
-  const valid = name.trim() && (amt != null || (kind === 'annual' && amount.trim() === '')) &&
+  const valid = name.trim() && (amt != null || (['annual', 'variable'].includes(kind) && amount.trim() === '')) &&
     validDay && (!scheduledKind || validSchedule(schedule)) && (kind !== 'trial' || !!endDate) && (kind !== 'oneoff' || /^\d{4}-(0[1-9]|1[0-2])$/.test(period))
 
   const save = () => {
@@ -43,6 +43,7 @@ export default function FinanceSheet({ open, onClose, item }) {
     if (kind === 'trial') data = { ...base, cycle, endDate, status: item?.status || 'active' }
     else if (kind === 'annual') data = { ...base, cycle: 'yearly' }
     else if (kind === 'oneoff') data = { ...base, cycle: 'once', period }
+    else if (kind === 'variable') data = { ...base, cycle: 'monthly', day: null, paymentDate: null, transactions: item?.transactions || [] }
     else data = { ...base, cycle: kind === 'sub' ? cycle : 'monthly' }
     if (scheduledKind) {
       Object.assign(data, schedulePatch(schedule))
@@ -66,7 +67,7 @@ export default function FinanceSheet({ open, onClose, item }) {
       </select></Field>}
       {editing && <p className="text-sm t2">{FINANCE_KINDS[kind] || kind}</p>}
       <Field label="Nom"><input className="field" value={name} onChange={(e) => setName(e.target.value)} /></Field>
-      <Field label={kind === 'trial' ? 'Montant débité après l’essai (€)' : kind === 'annual' ? 'Montant annuel (€), facultatif' : 'Montant (€)'}>
+      <Field label={kind === 'trial' ? 'Montant débité après l’essai (€)' : kind === 'annual' ? 'Montant annuel (€), facultatif' : kind === 'variable' ? 'Repère mensuel (€), facultatif' : 'Montant (€)'}>
         <input className="field" inputMode="decimal" placeholder="0,00" value={amount} onChange={(e) => setAmount(e.target.value)} />
       </Field>
       {kind === 'sub' && <Field label="Cycle"><GlassSegmentedControl value={cycle} onChange={setCycle}

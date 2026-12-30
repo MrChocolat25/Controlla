@@ -1,16 +1,16 @@
 /** UIContext — état éphémère (non persisté) : onglet actif, scroll, toasts, modale ouverte. */
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react'
 import { uid } from '../lib/format.js'
-import { HEALTH_ENABLED, isTabEnabled, isModalEnabled, visibleTabs } from '../config/features.js'
+import { isTabEnabled, isModalEnabled, visibleTabs } from '../config/features.js'
 
 const Ctx = createContext(null)
 export const useUI = () => useContext(Ctx)
 
-export const TABS = visibleTabs(['health', 'devices', 'finance', 'orga', 'cockpit'])
+export const TABS = visibleTabs(['finance', 'orga', 'devices', 'cockpit', 'health'])
 
 export function UIProvider({ children }) {
-  const [tab, setTabState] = useState(HEALTH_ENABLED ? 'health' : 'finance')
-  const setTab = useCallback((next) => { if (isTabEnabled(next)) setTabState(next) }, [])
+  const [tab, setTabState] = useState('finance')
+  const setTab = useCallback((next) => { setTabState(isTabEnabled(next) && TABS.includes(next) ? next : 'finance') }, [])
   const [scrolled, setScrolled] = useState(false)
   const [toasts, setToasts] = useState([])
   const [modal, setModal] = useState(null) // { name, props }

@@ -2,8 +2,8 @@ import { HeartPulse, PlugZap, CalendarCheck2, LayoutDashboard, Wallet } from 'lu
 
 export const TAB_META = {
   health: { label: 'Santé', title: 'Santé', icon: HeartPulse },
-  devices: { label: 'Appareils', title: 'Appareils', icon: PlugZap },
-  finance: { label: 'Finances', title: 'Finances', icon: Wallet },
+  devices: { label: 'Appareil', title: 'Appareils', icon: PlugZap },
+  finance: { label: 'Finance', title: 'Finances', icon: Wallet },
   orga: { label: 'Orga', title: 'Organisation', icon: CalendarCheck2 },
   cockpit: { label: 'Cockpit', title: 'Cockpit', icon: LayoutDashboard },
 }

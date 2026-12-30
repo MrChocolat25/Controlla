@@ -3,8 +3,9 @@ import GlassCard from '../../glass/GlassCard.jsx'
 import { SectionHeader } from '../../ui/bits.jsx'
 import { useControlla } from '../../../context/ControllaContext.jsx'
 import { useUI } from '../../../context/UIContext.jsx'
-import { CATEGORIES, isPaid, paymentScheduleLabel } from '../../../lib/finance.js'
+import { CATEGORIES, isPaid, monthKey, paymentScheduleLabel } from '../../../lib/finance.js'
 import { FINANCE_KINDS } from '../../../lib/financeImport.js'
+import { variableStats } from '../../../lib/financeVariable.js'
 import RowShell, { euro } from './RowShell.jsx'
 
 export default function FixedSection() {
@@ -18,12 +19,20 @@ export default function FixedSection() {
       <ul className="flex flex-col gap-2">
         {items.map((i) => {
           const paid = isPaid(i)
-          const scheduled = ['fixed', 'variable', 'oneoff'].includes(i.kind)
+          const cumulative = i.kind === 'variable'
+          const stats = cumulative ? variableStats(i, monthKey()) : null
+          const scheduled = ['fixed', 'oneoff'].includes(i.kind)
           const canMark = scheduled || i.kind === 'income'
           const subtitle = [FINANCE_KINDS[i.kind], (CATEGORIES[i.category] || CATEGORIES.other).label,
             !scheduled && i.day ? 'le ' + i.day : null, i.period].filter(Boolean).join(' · ')
           return <RowShell key={i.id} item={i} dim={i.active === false} subtitle={subtitle}
-            amountNode={<span className="text-[15.5px] font-bold t1">{i.amount == null ? 'Non renseigné' : euro(i.amount)}</span>}
+            onOpen={cumulative ? () => openModal('variableHistory', { itemId: i.id }) : undefined}
+            amountNode={cumulative ? <span className="text-right">
+              <span className="block text-[15.5px] font-bold t1">{euro(stats.spentCents / 100)}{stats.budgetCents != null ? ' / ' + euro(stats.budgetCents / 100) : ''}</span>
+              {stats.differenceCents != null && <span className="block text-[11.5px] t2">
+                {stats.differenceCents < 0 ? 'Dépassement ' : 'Restant '}{euro(Math.abs(stats.differenceCents) / 100)}
+              </span>}
+            </span> : <span className="text-[15.5px] font-bold t1">{i.amount == null ? 'Non renseigné' : euro(i.amount)}</span>}
             control={<>
               {scheduled && <button type="button" className="chip !min-h-[32px] !px-2.5 !text-[12.5px]"
                 aria-label={'Date de paiement de ' + i.name + ' : ' + paymentScheduleLabel(i)}

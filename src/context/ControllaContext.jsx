@@ -17,6 +17,7 @@ import { rolloverState, simulateNextDay } from '../lib/rollover.js'
 import { activeFromProgram, programFromSession, sessionKcal, setStats, templateFromActive } from '../lib/sport.js'
 import { togglePaymentOverride } from '../lib/finance.js'
 import { mergeFinanceRows } from '../lib/financeImport.js'
+import { removeVariableTransaction, upsertVariableTransaction } from '../lib/financeVariable.js'
 import { foodKey, recordUsage } from '../lib/foodUsage.js'
 import { normalizeFoodPrep, withPrep } from '../lib/foodPrep.js'
 
@@ -279,6 +280,8 @@ export function ControllaProvider({ children }) {
 
       /* ---------- Finances ---------- */
       importFinance: (rows, mode) => up((s) => ({ ...s, finance: mergeFinanceRows(s.finance, rows, mode) })),
+      saveVariableTransaction: (postId, transaction) => up((s) => ({ ...s, finance: upsertVariableTransaction(s.finance, postId, transaction) })),
+      removeVariableTransaction: (postId, id) => up((s) => ({ ...s, finance: removeVariableTransaction(s.finance, postId, id) })),
       addFinance: (item) => up((s) => ({ ...s, finance: [{ ...item, id: uid() }, ...s.finance] })),
       updateFinance: (id, patch) => up((s) => ({ ...s, finance: s.finance.map((i) => (i.id === id ? { ...i, ...patch } : i)) })),
       removeFinance: (id) => up((s) => ({ ...s, finance: s.finance.filter((i) => i.id !== id) })),

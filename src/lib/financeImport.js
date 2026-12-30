@@ -1,9 +1,10 @@
 import { CATEGORIES, monthKey, validPaymentDate } from './finance.js'
 import { uid } from './format.js'
+import { normalizeCumulativeRow, validVariableTransaction } from './financeVariable.js'
 
 export const FINANCE_KINDS = {
   fixed: 'Charge fixe', sub: 'Abonnement', trial: 'Essai', income: 'Revenu',
-  variable: 'Variable / estimatif', annual: 'Charge annuelle', oneoff: 'Dépense ponctuelle',
+  variable: 'Variable cumulative', annual: 'Charge annuelle', oneoff: 'Dépense ponctuelle',
 }
 const object = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 const validMonth = (v) => typeof v === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(v)
@@ -23,8 +24,10 @@ function parseRow(row) {
       !row.name.trim() || row.name.trim().length > 120 || !Object.hasOwn(CATEGORIES, row.category)) {
     throw new Error('Une ligne doit avoir un nom, une nature et une catégorie valides.')
   }
-  const amount = row.amount == null && row.kind === 'annual' ? null : parseFinanceAmount(row.amount)
-  if (amount === null && !(row.kind === 'annual' && row.amount == null)) throw new Error('Montant invalide pour « ' + row.name + ' ».')
+  const optionalAmount = ['annual', 'variable'].includes(row.kind) && row.amount == null
+  if (row.transactions != null && !Array.isArray(row.transactions)) throw new Error('Historique invalide.')
+  const amount = optionalAmount ? null : parseFinanceAmount(row.amount)
+  if (amount === null && !optionalAmount) throw new Error('Montant invalide pour « ' + row.name + ' ».')
   if (!optionalInt(row.day, 1, 31) || !optionalInt(row.month, 0, 11) ||
       (row.period != null && !validMonth(row.period)) ||
       (row.paidMonth != null && !validMonth(row.paidMonth)) ||
@@ -36,13 +39,23 @@ function parseRow(row) {
     throw new Error('Échéance invalide pour « ' + row.name + ' ».')
   }
   if (row.id != null && (typeof row.id !== 'string' || !/^[a-zA-Z0-9_-]{1,100}$/.test(row.id))) throw new Error('Identifiant invalide.')
-  return { id: row.id || uid(), kind: row.kind, name: row.name.trim(), category: row.category, amount,
+  const id = row.id || uid()
+  const result = normalizeCumulativeRow({ id, kind: row.kind, name: row.name.trim(), category: row.category, amount,
     cycle: row.cycle || (row.kind === 'annual' ? 'yearly' : row.kind === 'oneoff' ? 'once' : 'monthly'),
     day: row.day ?? null, month: row.month ?? null, period: row.period ?? null,
     active: row.active !== false, paidMonth: row.paidMonth ?? null,
     ...(row.paymentDate != null ? { paymentDate: row.paymentDate } : {}),
     ...(row.paymentOverrides != null ? { paymentOverrides: { ...row.paymentOverrides } } : {}),
-    ...(row.kind === 'trial' ? { endDate: row.endDate, status: row.status || 'active' } : {}) }
+    ...(row.kind === 'trial' ? { endDate: row.endDate, status: row.status || 'active' } : {}),
+    ...(row.transactions != null ? { transactions: row.transactions } : {}) })
+  if (result.kind === 'variable') {
+    if (!Array.isArray(result.transactions) || result.transactions.length > 10000) throw new Error('Historique invalide.')
+    result.transactions = result.transactions.map(t => ({ ...t, postId: t?.postId ?? id, note: t?.note ?? '' }))
+    if (result.transactions.some(t => !validVariableTransaction(t, id)) ||
+        new Set(result.transactions.map(t => t.id)).size !== result.transactions.length ||
+        !Number.isSafeInteger(result.transactions.reduce((n, t) => n + t.amountCents, 0))) throw new Error('Transaction invalide ou en double.')
+  }
+  return result
 }
 
 export function parseFinanceImport(raw) {
@@ -59,7 +72,14 @@ export function parseFinanceImport(raw) {
 export function mergeFinanceRows(existing, incoming, mode) {
   if (mode === 'replace') return incoming
   const rows = new Map(existing.map((r) => [r.id, r]))
-  for (const row of incoming) rows.set(row.id, row)
+  for (const row of incoming) {
+    const previous = rows.get(row.id)
+    if (row.kind === 'variable' && previous?.kind === 'variable') {
+      const transactions = new Map((previous.transactions || []).map(t => [t.id, t]))
+      for (const t of row.transactions || []) transactions.set(t.id, t)
+      rows.set(row.id, { ...row, transactions: [...transactions.values()] })
+    } else rows.set(row.id, row)
+  }
   return [...rows.values()]
 }
 

@@ -59,6 +59,9 @@
 
   /* Sémantique (contraste vérifié sur surfaces claires) */
   --c-good: #006b49;
+  --finance-overrun-low: #805500;
+  --finance-overrun-medium: #a3410b;
+  --finance-overrun-high: #b4232a;
   --c-bad: #ac3023;
   --c-warn: #874600;
   --c-protein: #1b52c0;
@@ -107,6 +110,9 @@
   --orb-3: rgba(20, 150, 110, 0.32);
 
   --c-good: #3ddba0;
+  --finance-overrun-low: #fde68a;
+  --finance-overrun-medium: #fb923c;
+  --finance-overrun-high: #f87171;
   --c-bad: #ffa595;
   --c-warn: #ffb340;
   --c-protein: #98c4ff;

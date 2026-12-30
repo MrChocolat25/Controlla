@@ -93,6 +93,7 @@ export const trialTone = (days) => (days <= 3 ? 'var(--c-bad)' : days <= 7 ? 'va
 export const plannedExpense = (it, now = new Date()) => it.kind === 'variable'
   ? variableStats(it, monthKey(now)).countedCents / 100 : monthlyEq(it)
 const money = (n) => Math.round((n + Number.EPSILON) * 100) / 100
+export const remainingToPay = (total, paid) => Number.isFinite(total) && Number.isFinite(paid) ? money(Math.max(0, total - paid)) : 0
 
 export function financeSummary(items, now = new Date()) {
   const counted = items.filter((i) => isCounted(i, now))
@@ -104,7 +105,7 @@ export function financeSummary(items, now = new Date()) {
   const soon = trials.filter((t) => trialDaysLeft(t, now) <= 7).sort((a, b) => trialDaysLeft(a, now) - trialDaysLeft(b, now))
   const income = money(items.filter((i) => i.kind === 'income' && i.active !== false).reduce((a, i) => a + monthlyEq(i), 0))
   const available = money(income - total)
-  return { total, paid, remaining: money(Math.max(0, total - paid)), trials, afterTrials, soon, income, available }
+  return { total, paid, remaining: remainingToPay(total, paid), trials, afterTrials, soon, income, available }
 }
 
 /** Prochaine échéance à venir (charge ou abonnement compté, non encore payé ce mois). */

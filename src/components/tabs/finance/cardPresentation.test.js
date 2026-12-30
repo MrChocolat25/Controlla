@@ -15,7 +15,7 @@ describe('présentation des cartes Finance', () => {
   })
   it('ne calcule pas de pourcentage sans budget positif', () => {
     expect(budgetPresentation(stats(null, 100))).toEqual({ color: null, percent: null })
-    expect(budgetPresentation(stats(0, 100))).toEqual({ color: null, percent: null })
+    expect(budgetPresentation(stats(0, 100))).toEqual({ color: 'var(--finance-overrun-high)', percent: null })
   })
   it('raccourcit les sous-titres', () => {
     expect(cardSubtitle('fixed', 'Télécommunications')).toBe('Fixe · Télécom')

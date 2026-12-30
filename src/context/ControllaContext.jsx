@@ -17,6 +17,7 @@ import { rolloverState, simulateNextDay } from '../lib/rollover.js'
 import { activeFromProgram, programFromSession, sessionKcal, setStats, templateFromActive } from '../lib/sport.js'
 import { togglePaymentOverride } from '../lib/finance.js'
 import { mergeFinanceRows } from '../lib/financeImport.js'
+import { mergeSavings, normalizeSavings, saveSavingsEntry } from '../lib/savings.js'
 import { removeVariableTransaction, upsertVariableTransaction } from '../lib/financeVariable.js'
 import { foodKey, recordUsage } from '../lib/foodUsage.js'
 import { normalizeFoodPrep, withPrep } from '../lib/foodPrep.js'
@@ -279,7 +280,10 @@ export function ControllaProvider({ children }) {
         up((s) => ({ ...s, stations: s.stations.map((st) => ({ ...st, connectors: st.connectors.map((c) => ({ ...c, free: Math.floor(Math.random() * (c.total + 1)) })) })) })),
 
       /* ---------- Finances ---------- */
-      importFinance: (rows, mode) => up((s) => ({ ...s, finance: mergeFinanceRows(s.finance, rows, mode) })),
+      importFinance: (rows, mode, savings) => up((s) => ({ ...s, finance: mergeFinanceRows(s.finance, rows, mode), savings: mergeSavings(s.savings, savings, mode) })),
+      updateSavings: (patch) => up((s) => ({ ...s, savings: normalizeSavings({ ...s.savings, ...patch }) })),
+      saveSavingsEntry: (entry) => up((s) => ({ ...s, savings: saveSavingsEntry(s.savings, { ...entry, id: entry.id || uid() }) })),
+      removeSavingsEntry: (id) => up((s) => ({ ...s, savings: { ...normalizeSavings(s.savings), entries: normalizeSavings(s.savings).entries.filter(e => e.id !== id) } })),
       saveVariableTransaction: (postId, transaction) => up((s) => ({ ...s, finance: upsertVariableTransaction(s.finance, postId, transaction) })),
       removeVariableTransaction: (postId, id) => up((s) => ({ ...s, finance: removeVariableTransaction(s.finance, postId, id) })),
       addFinance: (item) => up((s) => ({ ...s, finance: [{ ...item, id: uid() }, ...s.finance] })),

@@ -22,7 +22,7 @@ export default function SummaryCard({ onAlert }) {
   const tone = first ? trialTone(days) : 'var(--c-warn)'
   const extended = state.finance.some((i) => ['income', 'variable', 'annual', 'oneoff'].includes(i.kind))
   const exportFinance = () => {
-    const blob = new Blob([JSON.stringify({ schemaVersion: 1, finance: state.finance }, null, 2)], { type: 'application/json' })
+    const blob = new Blob([JSON.stringify({ schemaVersion: 1, finance: state.finance, savings: state.savings }, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url

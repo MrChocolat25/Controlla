@@ -4,7 +4,7 @@ import GlassButton from '../glass/GlassButton.jsx'
 import { Field } from '../ui/bits.jsx'
 import { useControlla } from '../../context/ControllaContext.jsx'
 import { useUI } from '../../context/UIContext.jsx'
-import { parseFinanceImport } from '../../lib/financeImport.js'
+import { parseFinanceBackup } from '../../lib/financeImport.js'
 
 export default function FinanceImportSheet({ open, onClose }) {
   const { actions } = useControlla()
@@ -20,12 +20,12 @@ export default function FinanceImportSheet({ open, onClose }) {
     try { change(await file.text()) } catch { setError('Impossible de lire ce fichier.') }
   }
   const validate = () => {
-    try { setRows(parseFinanceImport(text)); setError('') }
+    try { setRows(parseFinanceBackup(text)); setError('') }
     catch (e) { setRows(null); setError(e.message) }
   }
   const apply = () => {
     if (!rows) return
-    actions.importFinance(rows, mode)
+    actions.importFinance(rows.rows, mode, rows.savings)
     toast('Import Finance enregistré')
     onClose()
   }
@@ -38,12 +38,12 @@ export default function FinanceImportSheet({ open, onClose }) {
       <Field label="Ou coller le JSON"><textarea className="field min-h-[130px]" value={text} onChange={(e) => change(e.target.value)} /></Field>
       {error && <p role="alert" className="text-sm" style={{ color: 'var(--c-bad)' }}>{error}</p>}
       {rows && <>
-        <p role="status" className="text-sm t2">{rows.length} lignes valides.</p>
+        <p role="status" className="text-sm t2">{rows.rows.length} lignes valides.{rows.savings ? ' Épargne incluse.' : ''}</p>
         <Field label="Mode d’import"><select className="field" value={mode} onChange={(e) => setMode(e.target.value)}>
           <option value="merge">Ajouter ou mettre à jour par identifiant</option>
           <option value="replace">Remplacer toutes les lignes Finance</option>
         </select></Field>
-        {mode === 'replace' && <p className="text-sm t2">Les lignes Finance actuelles seront remplacées.</p>}
+        {mode === 'replace' && <p className="text-sm t2">Les lignes Finance seront remplacées.{rows.savings ? ' L’épargne sera également remplacée.' : ' L’épargne actuelle sera conservée.'}</p>}
       </>}
     </div>
   </GlassSheet>

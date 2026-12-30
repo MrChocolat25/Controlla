@@ -1,6 +1,7 @@
 import { CATEGORIES, monthKey, validPaymentDate } from './finance.js'
 import { uid } from './format.js'
 import { normalizeCumulativeRow, validVariableTransaction } from './financeVariable.js'
+import { parseSavingsImport } from './savings.js'
 
 export const FINANCE_KINDS = {
   fixed: 'Charge fixe', sub: 'Abonnement', trial: 'Essai', income: 'Revenu',
@@ -67,6 +68,17 @@ export function parseFinanceImport(raw) {
   const parsed = rows.map(parseRow)
   if (new Set(parsed.map((r) => r.id)).size !== parsed.length) throw new Error('Identifiants en double dans le fichier.')
   return parsed
+}
+
+/** Accepte aussi les sauvegardes Finance contenant uniquement l’épargne. */
+export function parseFinanceBackup(raw) {
+  let data
+  try { data = typeof raw === 'string' ? JSON.parse(raw) : raw } catch { throw new Error('JSON invalide.') }
+  if (!object(data) || !Object.hasOwn(data, 'savings')) return { rows: parseFinanceImport(data), savings: undefined }
+  if (data.schemaVersion != null && data.schemaVersion !== 1) throw new Error('Version de JSON non prise en charge.')
+  const savings = parseSavingsImport(data.savings)
+  const rows = Array.isArray(data.finance) && data.finance.length === 0 ? [] : parseFinanceImport(data)
+  return { rows, savings }
 }
 
 export function mergeFinanceRows(existing, incoming, mode) {

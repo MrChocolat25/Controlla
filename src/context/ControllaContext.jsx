@@ -19,6 +19,7 @@ import { togglePaymentOverride } from '../lib/finance.js'
 import { mergeFinanceRows } from '../lib/financeImport.js'
 import { mergeSavings, normalizeSavings, saveSavingsEntry } from '../lib/savings.js'
 import { changeApplicationStatus, mergeOrga, normalizeOrga, parseOrgaBackup, upsertOrga } from '../lib/orga.js'
+import { mergeDeviceActions, normalizeDeviceActions, parseDeviceActionsImport, removeDeviceAction, saveDeviceAction } from '../lib/deviceActions.js'
 import { removeVariableTransaction, upsertVariableTransaction } from '../lib/financeVariable.js'
 import { foodKey, recordUsage } from '../lib/foodUsage.js'
 import { normalizeFoodPrep, withPrep } from '../lib/foodPrep.js'
@@ -38,6 +39,7 @@ export function prepareBackup(saved) {
   if (!saved || typeof saved !== 'object' || Array.isArray(saved) || !saved.profile || !Array.isArray(saved.meals)) return null
   try {
     if (saved.orga != null) parseOrgaBackup(saved)
+    if (saved.deviceActions != null) parseDeviceActionsImport({ schemaVersion: 1, deviceActions: saved.deviceActions })
     return { ...migrateState(saved, createInitialState(), todayISO()), onboardingDone: true }
   } catch { return null }
 }
@@ -99,7 +101,8 @@ export function ControllaProvider({ children }) {
       importBackup: (backup) => {
         const prepared = prepareBackup(backup)
         if (!prepared) return false
-        up(s => ({ ...prepared, orga: backup.orga == null ? normalizeOrga(s.orga) : prepared.orga }))
+        up(s => ({ ...prepared, orga: backup.orga == null ? normalizeOrga(s.orga) : prepared.orga,
+          deviceActions: backup.deviceActions == null ? normalizeDeviceActions(s.deviceActions) : prepared.deviceActions }))
         return true
       },
       /* ---------- Réglages ---------- */
@@ -157,6 +160,12 @@ export function ControllaProvider({ children }) {
       addWater: (delta) => up((s) => ({ ...s, water: clampWater(s.water + delta) })),
 
       /* ---------- Appareils ---------- */
+      saveDeviceAction: (row) => {
+        const item = { ...row, id: row.id || uid() }
+        up(s => ({ ...s, deviceActions: saveDeviceAction(s.deviceActions, item) }))
+      },
+      removeDeviceAction: (id) => up(s => ({ ...s, deviceActions: removeDeviceAction(s.deviceActions, id) })),
+      importDeviceActions: (rows, mode) => up(s => ({ ...s, deviceActions: mergeDeviceActions(s.deviceActions, rows, mode) })),
       addRoom: (name) => up((s) => ({ ...s, devices: { ...s.devices, lights: [...s.devices.lights,
         { entity_id: 'light.' + uid(), state: 'off', attributes: { friendly_name: name.trim(), brightness: 128 } }] } })),
       setLight: (entityId, { on, pct }) => {

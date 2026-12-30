@@ -194,6 +194,7 @@ export function createDemoState() {
     finance: buildFinance(),
     savings: emptySavings(),
     orga: emptyOrga(),
+    deviceActions: [],
     agenda: buildAgenda(),
     // Séance prévue aujourd'hui : référence unique vers un programme Sport (null = jour de repos)
     plannedWorkout: { programId: 'p1' },

@@ -12,6 +12,7 @@ const loaders = {
   export: () => import('../modals/ExportSheet.jsx'),
   event: () => import('../modals/EventSheet.jsx'),
   finance: () => import('../modals/FinanceSheet.jsx'),
+  paymentSchedule: () => import('../modals/PaymentScheduleSheet.jsx'),
   financeImport: () => import('../modals/FinanceImportSheet.jsx'),
   program: () => import('../modals/ProgramSheet.jsx'),
   finishWorkout: () => import('../modals/FinishWorkoutSheet.jsx'),

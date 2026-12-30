@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { byCategory, financeSummary, isPaid, monthKey, monthlyEq, nextCharge, nextDue, trialDaysLeft, trialTone } from './finance.js'
+import { byCategory, financeSummary, isPaid, monthKey, monthlyEq, nextCharge, nextDue, paymentScheduleLabel, scheduledPaymentDate, togglePaymentOverride, trialDaysLeft, trialTone, validPaymentDate } from './finance.js'
+import { parseFinanceImport } from './financeImport.js'
 
 const NOW = new Date(2026, 0, 15, 10) // 15 janvier 2026
 const fixed = (id, amount, day, paid, category = 'housing') => ({ id, kind: 'fixed', name: id, amount, cycle: 'monthly', day, category, paidMonth: paid ? '2026-01' : null })
@@ -25,9 +26,61 @@ describe('payé ce mois / reste à prélever', () => {
   it('charge fixe : payée seulement si cochée à la main', () => { expect(isPaid(items[0], NOW)).toBe(true); expect(isPaid(items[1], NOW)).toBe(false) })
   it('abonnement : payé à partir de son jour de prélèvement', () => { expect(isPaid(items[2], NOW)).toBe(true); expect(isPaid(items[3], NOW)).toBe(false); expect(isPaid(items[4], NOW)).toBe(true) })
   it('payé + reste = total', () => { expect(s.paid).toBe(800 + 10 + 10); expect(s.remaining).toBe(70); expect(s.paid + s.remaining).toBe(s.total) })
-  it('une charge fixe non cochée du mois précédent redevient à venir', () => expect(isPaid({ ...items[0], paidMonth: '2025-12' }, NOW)).toBe(false))
+  it('une charge sans date cochée le mois précédent redevient à venir', () => expect(isPaid({ ...items[0], day: null, paidMonth: '2025-12' }, NOW)).toBe(false))
   it('liste vide : zéros, aucun NaN', () => { const e = financeSummary([], NOW); expect([e.total, e.paid, e.remaining, e.afterTrials]).toEqual([0, 0, 0, 0]); expect(e.soon).toEqual([]) })
   it('clé de mois', () => expect(monthKey(NOW)).toBe('2026-01'))
+})
+
+describe('dates de paiement des charges', () => {
+  const charge = { id: 'charge', kind: 'fixed', name: 'Charge', category: 'housing', amount: 25, cycle: 'monthly' }
+  it('sans date reste à venir et affiche À définir', () => {
+    expect(paymentScheduleLabel(charge)).toBe('À définir')
+    expect(isPaid(charge, NOW)).toBe(false)
+    expect(isPaid(togglePaymentOverride(charge, NOW), NOW)).toBe(true)
+  })
+  it('mensuelle le 15, avec statut selon le jour et le mois affiché', () => {
+    const item = { ...charge, day: 15 }
+    expect(paymentScheduleLabel(item)).toBe('Le 15')
+    expect([14, 15, 20].map(d => isPaid(item, new Date(2026, 0, d)))).toEqual([false, true, true])
+    expect(isPaid(item, NOW, '2025-12')).toBe(true)
+    expect(isPaid(item, NOW, '2026-02')).toBe(false)
+  })
+  it('ramène le 31 au dernier jour des mois courts', () => {
+    const item = { ...charge, day: 31 }
+    expect(scheduledPaymentDate(item, '2026-02')).toBe('2026-02-28')
+    expect(scheduledPaymentDate(item, '2026-04')).toBe('2026-04-30')
+    expect(scheduledPaymentDate(item, '2028-02')).toBe('2028-02-29')
+    expect(isPaid(item, new Date(2026, 1, 28))).toBe(true)
+  })
+  it('ponctuelle avant, le jour même et après, uniquement dans son mois', () => {
+    const item = { ...charge, paymentDate: '2026-01-15' }
+    expect(paymentScheduleLabel(item)).toBe('15/01/2026')
+    expect([14, 15, 20].map(d => isPaid(item, new Date(2026, 0, d)))).toEqual([false, true, true])
+    expect(isPaid(item, new Date(2026, 1, 1), '2026-02')).toBe(false)
+    expect(validPaymentDate('2026-02-30')).toBe(false)
+  })
+  it('conserve les dérogations dans le mois, même après import', () => {
+    const late = togglePaymentOverride({ ...charge, day: 15 }, NOW)
+    expect(isPaid(late, new Date(2026, 0, 20))).toBe(false)
+    expect(isPaid(late, new Date(2026, 1, 15))).toBe(true)
+    const early = togglePaymentOverride({ ...charge, day: 25 }, NOW)
+    const [restored] = parseFinanceImport(JSON.stringify({ schemaVersion: 1, finance: [early] }))
+    expect(isPaid(restored, new Date(2026, 0, 20))).toBe(true)
+    expect(isPaid(restored, new Date(2026, 1, 1))).toBe(false)
+  })
+  it('change le statut sans ajouter une dépense ni modifier le total', () => {
+    const item = { ...charge, day: 15 }
+    const before = financeSummary([item], new Date(2026, 0, 14))
+    const after = financeSummary([item], NOW)
+    expect([before.total, before.paid, after.total, after.paid, after.remaining]).toEqual([25, 0, 25, 25, 0])
+    expect(financeSummary([{ ...item, paymentDate: '2026-02-15', day: null }], NOW).total).toBe(0)
+  })
+  it('importe les anciennes charges sans date et préserve une date ponctuelle', () => {
+    const [old, dated] = parseFinanceImport([charge, { ...charge, id: 'dated', paymentDate: '2026-01-15' }])
+    expect(paymentScheduleLabel(old)).toBe('À définir')
+    expect(dated.paymentDate).toBe('2026-01-15')
+    expect(() => parseFinanceImport([{ ...charge, paymentDate: '2026-02-30' }])).toThrow()
+  })
 })
 
 describe('essais gratuits', () => {

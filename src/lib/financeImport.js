@@ -1,4 +1,4 @@
-import { CATEGORIES, monthKey } from './finance.js'
+import { CATEGORIES, monthKey, validPaymentDate } from './finance.js'
 import { uid } from './format.js'
 
 export const FINANCE_KINDS = {
@@ -28,6 +28,9 @@ function parseRow(row) {
   if (!optionalInt(row.day, 1, 31) || !optionalInt(row.month, 0, 11) ||
       (row.period != null && !validMonth(row.period)) ||
       (row.paidMonth != null && !validMonth(row.paidMonth)) ||
+      (row.paymentDate != null && !validPaymentDate(row.paymentDate)) ||
+      (row.paymentOverrides != null && (!object(row.paymentOverrides) ||
+        Object.entries(row.paymentOverrides).some(([month, paid]) => !validMonth(month) || typeof paid !== 'boolean'))) ||
       (row.cycle != null && !['monthly', 'yearly', 'once'].includes(row.cycle)) ||
       (row.kind === 'trial' && (typeof row.endDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(row.endDate)))) {
     throw new Error('Échéance invalide pour « ' + row.name + ' ».')
@@ -37,6 +40,8 @@ function parseRow(row) {
     cycle: row.cycle || (row.kind === 'annual' ? 'yearly' : row.kind === 'oneoff' ? 'once' : 'monthly'),
     day: row.day ?? null, month: row.month ?? null, period: row.period ?? null,
     active: row.active !== false, paidMonth: row.paidMonth ?? null,
+    ...(row.paymentDate != null ? { paymentDate: row.paymentDate } : {}),
+    ...(row.paymentOverrides != null ? { paymentOverrides: { ...row.paymentOverrides } } : {}),
     ...(row.kind === 'trial' ? { endDate: row.endDate, status: row.status || 'active' } : {}) }
 }
 

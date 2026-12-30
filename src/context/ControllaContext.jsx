@@ -15,7 +15,7 @@ import { migrateState } from '../lib/migrate.js'
 import { mergeHealthSnapshot, mergeHealthImport } from '../lib/healthImport.js'
 import { rolloverState, simulateNextDay } from '../lib/rollover.js'
 import { activeFromProgram, programFromSession, sessionKcal, setStats, templateFromActive } from '../lib/sport.js'
-import { monthKey } from '../lib/finance.js'
+import { togglePaymentOverride } from '../lib/finance.js'
 import { mergeFinanceRows } from '../lib/financeImport.js'
 import { foodKey, recordUsage } from '../lib/foodUsage.js'
 import { normalizeFoodPrep, withPrep } from '../lib/foodPrep.js'
@@ -283,7 +283,7 @@ export function ControllaProvider({ children }) {
       updateFinance: (id, patch) => up((s) => ({ ...s, finance: s.finance.map((i) => (i.id === id ? { ...i, ...patch } : i)) })),
       removeFinance: (id) => up((s) => ({ ...s, finance: s.finance.filter((i) => i.id !== id) })),
       restoreFinance: (item) => up((s) => (s.finance.some((i) => i.id === item.id) ? s : { ...s, finance: [item, ...s.finance] })),
-      togglePaid: (id) => up((s) => ({ ...s, finance: s.finance.map((i) => (i.id === id ? { ...i, paidMonth: i.paidMonth === monthKey() ? null : monthKey() } : i)) })),
+      togglePaid: (id) => up((s) => ({ ...s, finance: s.finance.map((i) => (i.id === id ? togglePaymentOverride(i) : i)) })),
       toggleActive: (id) => up((s) => ({ ...s, finance: s.finance.map((i) => (i.id === id ? { ...i, active: !i.active } : i)) })),
       cancelTrial: (id) => up((s) => ({ ...s, finance: s.finance.map((i) => (i.id === id ? { ...i, status: 'cancelled' } : i)) })),
       /** Convertit un essai en abonnement actif (le prélèvement suit la date de fin d'essai). */

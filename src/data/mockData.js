@@ -10,6 +10,7 @@ import { buildHistory, dayBalance, todayBundle } from '../lib/healthSeed.js'
 import { detectPrepState, normalizeFoodPrep } from '../lib/foodPrep.js'
 import { recordUsage } from '../lib/foodUsage.js'
 import { normalizeProduct } from '../lib/openFoodFacts.js'
+import { emptySavings } from '../lib/savings.js'
 
 // PRNG déterministe pour des séries réalistes mais stables
 function rng(seed) {
@@ -190,6 +191,7 @@ export function createDemoState() {
     stations: buildStations(),
     favorites: ['st1', 'st4'],
     finance: buildFinance(),
+    savings: emptySavings(),
     agenda: buildAgenda(),
     // Séance prévue aujourd'hui : référence unique vers un programme Sport (null = jour de repos)
     plannedWorkout: { programId: 'p1' },
@@ -241,7 +243,7 @@ export function createInitialState() {
     sport: { ...demo.sport, programs: [], sessions: [], records: [], active: null, rest: null },
     devices: { lights: [], activeRoutine: null, pc: { ...demo.devices.pc, state: 'sleep', configured: false } },
     roole: { ...demo.roole, month: { km: 0, drivingMin: 0 }, trips: [] },
-    stations: [], favorites: [], finance: [], agenda: [], plannedWorkout: { programId: null },
+    stations: [], favorites: [], finance: [], savings: emptySavings(), agenda: [], plannedWorkout: { programId: null },
     tasks: [], shopping: [], mails: [],
     connectors: demo.connectors.map((c) => ({ ...c, status: 'offline', lastSync: null })),
   }

@@ -14,6 +14,7 @@ const loaders = {
   finance: () => import('../modals/FinanceSheet.jsx'),
   paymentSchedule: () => import('../modals/PaymentScheduleSheet.jsx'),
   financeImport: () => import('../modals/FinanceImportSheet.jsx'),
+  savings: () => import('../modals/SavingsSheet.jsx'),
   variableTransaction: () => import('../modals/VariableTransactionSheet.jsx'),
   variableHistory: () => import('../modals/VariableHistorySheet.jsx'),
   program: () => import('../modals/ProgramSheet.jsx'),

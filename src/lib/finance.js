@@ -1,5 +1,5 @@
 // Calculs Finances purs : équivalent mensuel, prochain prélèvement, synthèse du mois, essais gratuits.
-import { daysBetween, todayISO } from './format.js'
+import { daysBetween, pad, todayISO } from './format.js'
 
 export const CATEGORIES = {
   housing: { label: 'Logement', color: 'var(--c-sleep)' },
@@ -20,9 +20,33 @@ export const monthKey = (d = new Date()) => todayISO(d).slice(0, 7)
 export const monthlyEq = (it) => (it.cycle === 'yearly' ? (it.amount || 0) / 12 : (it.amount || 0))
 /** Compté dans les charges mensuelles : charges fixes + abonnements actifs (pas les essais / pauses). */
 export const isCounted = (it, now = new Date()) =>
-  (it.kind === 'fixed' && it.active !== false) || (it.kind === 'sub' && it.active) ||
-  (it.kind === 'variable' && it.active !== false) ||
-  (it.kind === 'oneoff' && it.active !== false && (!it.period || it.period === monthKey(now)))
+  (it.kind === 'fixed' && it.active !== false && (!validPaymentDate(it.paymentDate) || it.paymentDate.startsWith(monthKey(now)))) || (it.kind === 'sub' && it.active) ||
+  (it.kind === 'variable' && it.active !== false && (!validPaymentDate(it.paymentDate) || it.paymentDate.startsWith(monthKey(now)))) ||
+  (it.kind === 'oneoff' && it.active !== false && (validPaymentDate(it.paymentDate)
+    ? it.paymentDate.startsWith(monthKey(now)) : !it.period || it.period === monthKey(now)))
+
+/** Une date civile valide, sans conversion UTC. */
+export function validPaymentDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const [y, m, d] = value.split('-').map(Number)
+  return y >= 1000 && m >= 1 && m <= 12 && d >= 1 && d <= new Date(y, m, 0).getDate()
+}
+const validDay = (day) => Number.isInteger(day) && day >= 1 && day <= 31
+
+export function paymentScheduleLabel(it) {
+  if (validPaymentDate(it.paymentDate)) return it.paymentDate.split('-').reverse().join('/')
+  if (validDay(it.day)) return 'Le ' + it.day
+  return 'À définir'
+}
+
+/** Date effective de la charge dans le mois demandé, ou null en l’absence d’échéance. */
+export function scheduledPaymentDate(it, period) {
+  if (typeof period !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) return null
+  if (validPaymentDate(it.paymentDate)) return it.paymentDate.startsWith(period) ? it.paymentDate : null
+  if (!validDay(it.day) || it.kind === 'oneoff' && it.period && it.period !== period) return null
+  const [y, m] = period.split('-').map(Number)
+  return period + '-' + pad(Math.min(it.day, new Date(y, m, 0).getDate()))
+}
 const clampDay = (y, m, d) => Math.min(d, new Date(y, m + 1, 0).getDate())
 
 /** Prochaine date de prélèvement (Date), recalculée depuis le jour / mois stockés. */
@@ -43,11 +67,22 @@ export function nextCharge(it, now = new Date()) {
   return day0
 }
 
-/** Un élément est "payé ce mois" : charge fixe cochée, ou abonnement dont le jour de prélèvement est passé. */
-export function isPaid(it, now = new Date()) {
-  if (['fixed', 'income', 'oneoff'].includes(it.kind)) return it.paidMonth === monthKey(now)
+/** Les choix manuels du mois priment sur l’échéance calculée. */
+export function isPaid(it, now = new Date(), period = monthKey(now)) {
+  if (typeof it.paymentOverrides?.[period] === 'boolean') return it.paymentOverrides[period]
+  if (it.paidMonth === period) return true
+  if (['fixed', 'variable', 'oneoff'].includes(it.kind)) {
+    const date = scheduledPaymentDate(it, period)
+    return date != null && date <= todayISO(now)
+  }
+  if (it.kind === 'income') return false
   if (it.kind === 'sub') return Number.isInteger(it.day) && it.day <= now.getDate()
   return false
+}
+
+export function togglePaymentOverride(it, now = new Date()) {
+  const period = monthKey(now)
+  return { ...it, paymentOverrides: { ...it.paymentOverrides, [period]: !isPaid(it, now, period) } }
 }
 
 export function trialDaysLeft(it, now = new Date()) {
@@ -70,7 +105,11 @@ export function financeSummary(items, now = new Date()) {
 
 /** Prochaine échéance à venir (charge ou abonnement compté, non encore payé ce mois). */
 export function nextDue(items, now = new Date()) {
-  const rows = items.filter((i) => isCounted(i, now) && ['fixed', 'sub'].includes(i.kind)).filter((i) => !isPaid(i, now)).map((i) => ({ item: i, date: nextCharge(i, now) })).filter((r) => r.date)
+  const rows = items.filter((i) => isCounted(i, now) && ['fixed', 'sub'].includes(i.kind)).filter((i) => !isPaid(i, now)).map((i) => {
+    const scheduled = i.kind === 'fixed' ? scheduledPaymentDate(i, monthKey(now)) : null
+    const [y, m, d] = scheduled ? scheduled.split('-').map(Number) : []
+    return { item: i, date: scheduled ? new Date(y, m - 1, d) : nextCharge(i, now) }
+  }).filter((r) => r.date)
   rows.sort((a, b) => a.date - b.date)
   return rows[0] || null
 }

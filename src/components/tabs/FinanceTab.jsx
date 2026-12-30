@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import GlassSegmentedControl from '../glass/GlassSegmentedControl.jsx'
 import SummaryCard from './finance/SummaryCard.jsx'
 import TrialsSection from './finance/TrialsSection.jsx'
@@ -9,6 +9,20 @@ import CategoryBreakdown from './finance/CategoryBreakdown.jsx'
 /** Onglet 3 — Finances : synthèse, essais gratuits, charges fixes, abonnements, répartition. */
 export default function FinanceTab() {
   const [view, setView] = useState('all')
+  const [, setToday] = useState(() => new Date().toDateString())
+  useEffect(() => {
+    let timer
+    const refresh = () => {
+      const now = new Date()
+      setToday(now.toDateString())
+      clearTimeout(timer)
+      timer = setTimeout(refresh, new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() - now.getTime() + 50)
+    }
+    const onVisible = () => { if (document.visibilityState === 'visible') refresh() }
+    refresh()
+    document.addEventListener('visibilitychange', onVisible)
+    return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', onVisible) }
+  }, [])
   const show = (k) => view === 'all' || view === k
   return (
     <div className="flex flex-col gap-4">
